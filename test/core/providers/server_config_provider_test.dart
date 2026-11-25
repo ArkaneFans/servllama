@@ -56,6 +56,47 @@ void main() {
       expect(provider.statusText, 'Configuration saved');
     });
 
+    test('embedding and cache settings persist independently', () async {
+      final kvStorage = KvStorage();
+      final provider = ServerConfigProvider(kvStorage: kvStorage);
+      addTearDown(provider.dispose);
+
+      await provider.updateEmbeddingMode(true);
+      expect(provider.embeddingMode, isTrue);
+      expect(await kvStorage.getBool(ServerPrefsKeys.embeddingMode), isTrue);
+
+      await provider.updateEmbeddingPooling(EmbeddingPooling.last);
+      expect(provider.embeddingPooling, EmbeddingPooling.last);
+      expect(
+        await kvStorage.getString(ServerPrefsKeys.embeddingPooling),
+        'last',
+      );
+
+      await provider.updateCacheTypeK(KvCacheType.q8_0);
+      expect(provider.cacheTypeK, KvCacheType.q8_0);
+      expect(await kvStorage.getString(ServerPrefsKeys.cacheTypeK), 'q8_0');
+
+      await provider.updateCacheTypeV(KvCacheType.q4_0);
+      expect(provider.cacheTypeK, KvCacheType.q8_0);
+      expect(provider.cacheTypeV, KvCacheType.q4_0);
+      expect(await kvStorage.getString(ServerPrefsKeys.cacheTypeV), 'q4_0');
+      expect(
+        provider.flashAttentionMode,
+        ServerLaunchSettings.defaultFlashAttentionMode,
+      );
+
+      await provider.updateEmbeddingMode(false);
+      expect(provider.embeddingMode, isFalse);
+      expect(provider.embeddingPooling, EmbeddingPooling.last);
+      final restored = await ServerLaunchSettingsLoader(
+        kvStorage: kvStorage,
+      ).load();
+      expect(restored.embeddingMode, isFalse);
+      expect(restored.embeddingPooling, EmbeddingPooling.last);
+      expect(restored.cacheTypeK, KvCacheType.q8_0);
+      expect(restored.cacheTypeV, KvCacheType.q4_0);
+    });
+
     test('resetToDefaults writes default values immediately', () async {
       final kvStorage = KvStorage();
       final provider = ServerConfigProvider(kvStorage: kvStorage);
@@ -67,7 +108,11 @@ void main() {
       await provider.updateCpuThreads(8);
       await provider.updateBatchSize(1024);
       await provider.updateParallelSlots(4);
+      await provider.updateEmbeddingMode(true);
+      await provider.updateEmbeddingPooling(EmbeddingPooling.cls);
       await provider.updateFlashAttentionMode(FlashAttentionMode.auto);
+      await provider.updateCacheTypeK(KvCacheType.q8_0);
+      await provider.updateCacheTypeV(KvCacheType.q4_0);
       await provider.updateUseMmap(false);
       await provider.updateLogEnabled(false);
       await provider.updateLogLevel(ServerLogLevel.debug);
@@ -84,6 +129,10 @@ void main() {
       expect(provider.cpuThreads, ServerLaunchSettings.defaultCpuThreads);
       expect(provider.batchSize, ServerLaunchSettings.defaultBatchSize);
       expect(provider.parallelSlots, ServerLaunchSettings.defaultParallelSlots);
+      expect(provider.embeddingMode, isFalse);
+      expect(provider.embeddingPooling, EmbeddingPooling.auto);
+      expect(provider.cacheTypeK, KvCacheType.f16);
+      expect(provider.cacheTypeV, KvCacheType.f16);
       expect(
         provider.flashAttentionMode,
         ServerLaunchSettings.defaultFlashAttentionMode,
@@ -120,6 +169,13 @@ void main() {
         await kvStorage.getString(ServerPrefsKeys.flashAttentionMode),
         ServerLaunchSettings.defaultFlashAttentionMode.name,
       );
+      expect(await kvStorage.getBool(ServerPrefsKeys.embeddingMode), isFalse);
+      expect(
+        await kvStorage.getString(ServerPrefsKeys.embeddingPooling),
+        'auto',
+      );
+      expect(await kvStorage.getString(ServerPrefsKeys.cacheTypeK), 'f16');
+      expect(await kvStorage.getString(ServerPrefsKeys.cacheTypeV), 'f16');
       expect(await kvStorage.getBool(ServerPrefsKeys.useMmap), isTrue);
       expect(await kvStorage.getBool(ServerPrefsKeys.logEnabled), isTrue);
       expect(

@@ -75,8 +75,19 @@ class ServerLaunchSettingsLoader {
         ServerLaunchSettings.minImageMaxTokens,
         ServerLaunchSettings.maxImageMaxTokens,
       ),
+      embeddingMode:
+          await _kvStorage.getBool(ServerPrefsKeys.embeddingMode) ?? false,
+      embeddingPooling: _readEmbeddingPooling(
+        await _kvStorage.getString(ServerPrefsKeys.embeddingPooling),
+      ),
       flashAttentionMode: _readFlashAttentionMode(
         await _kvStorage.getString(ServerPrefsKeys.flashAttentionMode),
+      ),
+      cacheTypeK: _readKvCacheType(
+        await _kvStorage.getString(ServerPrefsKeys.cacheTypeK),
+      ),
+      cacheTypeV: _readKvCacheType(
+        await _kvStorage.getString(ServerPrefsKeys.cacheTypeV),
       ),
       useMmap: await _kvStorage.getBool(ServerPrefsKeys.useMmap) ?? true,
       logEnabled: await _kvStorage.getBool(ServerPrefsKeys.logEnabled) ?? true,
@@ -126,9 +137,25 @@ class ServerLaunchSettingsLoader {
       ServerPrefsKeys.imageMaxTokens,
       settings.imageMaxTokens,
     );
+    await _kvStorage.setBool(
+      ServerPrefsKeys.embeddingMode,
+      settings.embeddingMode,
+    );
+    await _kvStorage.setString(
+      ServerPrefsKeys.embeddingPooling,
+      settings.embeddingPooling.name,
+    );
     await _kvStorage.setString(
       ServerPrefsKeys.flashAttentionMode,
       settings.flashAttentionMode.name,
+    );
+    await _kvStorage.setString(
+      ServerPrefsKeys.cacheTypeK,
+      settings.cacheTypeK.name,
+    );
+    await _kvStorage.setString(
+      ServerPrefsKeys.cacheTypeV,
+      settings.cacheTypeV.name,
     );
     await _kvStorage.setBool(ServerPrefsKeys.useMmap, settings.useMmap);
     await _kvStorage.setBool(ServerPrefsKeys.logEnabled, settings.logEnabled);
@@ -172,6 +199,17 @@ class ServerLaunchSettingsLoader {
         (precision) => precision.name == value,
         orElse: () => ServerLaunchSettings.defaultMnnPrecision,
       );
+
+  EmbeddingPooling _readEmbeddingPooling(String? value) =>
+      EmbeddingPooling.values.firstWhere(
+        (pooling) => pooling.name == value,
+        orElse: () => EmbeddingPooling.auto,
+      );
+
+  KvCacheType _readKvCacheType(String? value) => KvCacheType.values.firstWhere(
+    (type) => type.name == value,
+    orElse: () => KvCacheType.f16,
+  );
 
   ServerListenMode _readListenMode(String? savedMode) {
     if (savedMode == null) {

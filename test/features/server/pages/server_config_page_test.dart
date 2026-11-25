@@ -100,6 +100,10 @@ void main() {
     testWidgets('shows MNN backends without llama inference controls', (
       tester,
     ) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        ServerPrefsKeys.embeddingMode: true,
+        ServerPrefsKeys.cacheTypeK: 'q8_0',
+      });
       final kvStorage = KvStorage();
       final backendService = FakeMnnBackendService();
       addTearDown(backendService.dispose);
@@ -162,6 +166,21 @@ void main() {
       expect(find.text('推理后端'), findsNothing);
       expect(find.text('推理参数'), findsNothing);
       expect(find.text('上下文长度'), findsNothing);
+      expect(configProvider.embeddingMode, isTrue);
+      expect(
+        find.byKey(const Key('server_config_embedding_mode')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('server_config_embedding_warning')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('server_config_embedding_pooling')),
+        findsNothing,
+      );
+      expect(find.byKey(const Key('server_config_cache_type_k')), findsNothing);
+      expect(find.byKey(const Key('server_config_cache_type_v')), findsNothing);
     });
 
     testWidgets('saves port changes immediately to server configuration', (
@@ -221,11 +240,173 @@ void main() {
       expect(serverProvider.displayAddress, '127.0.0.1:9001');
     });
 
+    testWidgets(
+      'saves embedding and cache choices without starting the server',
+      (tester) async {
+        final kvStorage = KvStorage();
+        final configProvider = ServerConfigProvider(
+          kvStorage: kvStorage,
+          llamaCppDeviceProbeService: LlamaCppDeviceProbeService(
+            resultOverride: () => LlamaCppDeviceProbeResult.cpuOnly,
+          ),
+        );
+        final serverService = _FakeLlamaServerService();
+        final serverProvider = EngineRuntimeProvider(
+          kvStorage: KvStorage(),
+          llamaCppAdapter: LlamaCppEngineAdapter(
+            serverService: serverService,
+            settingsLoader: _FixedServerLaunchSettingsLoader(
+              const ServerLaunchSettings(),
+            ),
+            modelRepository: _FixedModelStoragePaths('C:\\app\\models'),
+          ),
+          mnnAdapter: StubEngineAdapter(),
+          settingsLoader: _FixedServerLaunchSettingsLoader(
+            const ServerLaunchSettings(),
+          ),
+        );
+        addTearDown(() {
+          configProvider.dispose();
+          serverProvider.dispose();
+          serverService.dispose();
+        });
+        tester.view.physicalSize = const Size(420, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.runAsync(serverProvider.ensureRestored);
+        await tester.pumpWidget(
+          _TestApp(
+            serverProvider: serverProvider,
+            child: ServerConfigPage(provider: configProvider),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final modeTile = find.byKey(const Key('server_config_embedding_mode'));
+        await tester.scrollUntilVisible(
+          modeTile,
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('server_config_embedding_warning')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('server_config_embedding_pooling')),
+          findsNothing,
+        );
+
+        final modeSwitch = find.descendant(
+          of: modeTile,
+          matching: find.byType(Switch),
+        );
+        await tester.tap(modeSwitch);
+        await tester.pumpAndSettle();
+        expect(configProvider.embeddingMode, isTrue);
+        expect(await kvStorage.getBool(ServerPrefsKeys.embeddingMode), isTrue);
+        expect(find.text('启用向量模式后，本地服务器只能生成向量，无法进行聊天。'), findsOneWidget);
+
+        await _selectServerDropdown<EmbeddingPooling>(
+          tester,
+          'server_config_embedding_pooling',
+          'last',
+        );
+        expect(configProvider.embeddingPooling, EmbeddingPooling.last);
+        expect(
+          await kvStorage.getString(ServerPrefsKeys.embeddingPooling),
+          'last',
+        );
+
+        await _selectServerDropdown<KvCacheType>(
+          tester,
+          'server_config_cache_type_k',
+          'q8_0',
+        );
+        await _selectServerDropdown<KvCacheType>(
+          tester,
+          'server_config_cache_type_v',
+          'q4_0',
+        );
+        expect(configProvider.cacheTypeK, KvCacheType.q8_0);
+        expect(configProvider.cacheTypeV, KvCacheType.q4_0);
+        expect(await kvStorage.getString(ServerPrefsKeys.cacheTypeK), 'q8_0');
+        expect(await kvStorage.getString(ServerPrefsKeys.cacheTypeV), 'q4_0');
+        expect(
+          configProvider.flashAttentionMode,
+          ServerLaunchSettings.defaultFlashAttentionMode,
+        );
+
+        await tester.scrollUntilVisible(
+          modeSwitch,
+          -300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(modeSwitch);
+        await tester.pumpAndSettle();
+        expect(configProvider.embeddingMode, isFalse);
+        expect(
+          find.byKey(const Key('server_config_embedding_warning')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('server_config_embedding_pooling')),
+          findsNothing,
+        );
+        await tester.tap(modeSwitch);
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<DropdownButtonFormField<EmbeddingPooling>>(
+                _serverDropdown<EmbeddingPooling>(
+                  'server_config_embedding_pooling',
+                ),
+              )
+              .initialValue,
+          EmbeddingPooling.last,
+        );
+
+        await configProvider.resetToDefaults();
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('server_config_embedding_pooling')),
+          findsNothing,
+        );
+        for (final key in [
+          'server_config_cache_type_k',
+          'server_config_cache_type_v',
+        ]) {
+          final dropdown = _serverDropdown<KvCacheType>(key);
+          await tester.scrollUntilVisible(
+            dropdown,
+            300,
+            scrollable: find.byType(Scrollable).first,
+          );
+          expect(
+            tester
+                .widget<DropdownButtonFormField<KvCacheType>>(dropdown)
+                .initialValue,
+            KvCacheType.f16,
+          );
+        }
+        expect(serverService.startCalls, 0);
+        expect(serverProvider.activeEngine, InferenceEngine.llamaCpp);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
     testWidgets('restores defaults only after confirmation', (tester) async {
       SharedPreferences.setMockInitialValues(<String, Object>{
         ServerPrefsKeys.listenMode: ServerListenMode.allInterfaces.name,
         ServerPrefsKeys.port: 9000,
         ServerPrefsKeys.apiKey: 'secret',
+        ServerPrefsKeys.embeddingMode: true,
+        ServerPrefsKeys.embeddingPooling: 'last',
+        ServerPrefsKeys.cacheTypeK: 'q8_0',
+        ServerPrefsKeys.cacheTypeV: 'q4_0',
       });
 
       final kvStorage = KvStorage();
@@ -290,6 +471,8 @@ void main() {
       expect(configProvider.listenMode, ServerListenMode.allInterfaces);
       expect(configProvider.port, 9000);
       expect(await kvStorage.getInt(ServerPrefsKeys.port), 9000);
+      expect(configProvider.embeddingMode, isTrue);
+      expect(configProvider.cacheTypeK, KvCacheType.q8_0);
 
       await tester.ensureVisible(restoreDefaultTile);
       await tester.tap(restoreDefaultTile);
@@ -300,6 +483,10 @@ void main() {
       expect(configProvider.listenMode, ServerListenMode.localhost);
       expect(configProvider.port, ServerLaunchSettings.defaultPort);
       expect(configProvider.apiKey, isEmpty);
+      expect(configProvider.embeddingMode, isFalse);
+      expect(configProvider.embeddingPooling, EmbeddingPooling.auto);
+      expect(configProvider.cacheTypeK, KvCacheType.f16);
+      expect(configProvider.cacheTypeV, KvCacheType.f16);
       expect(configProvider.cpuThreads, ServerLaunchSettings.defaultCpuThreads);
       expect(
         configProvider.parallelSlots,
@@ -314,6 +501,13 @@ void main() {
         ServerLaunchSettings.defaultPort,
       );
       expect(await kvStorage.getString(ServerPrefsKeys.apiKey), isEmpty);
+      expect(await kvStorage.getBool(ServerPrefsKeys.embeddingMode), isFalse);
+      expect(
+        await kvStorage.getString(ServerPrefsKeys.embeddingPooling),
+        'auto',
+      );
+      expect(await kvStorage.getString(ServerPrefsKeys.cacheTypeK), 'f16');
+      expect(await kvStorage.getString(ServerPrefsKeys.cacheTypeV), 'f16');
       expect(
         await kvStorage.getInt(ServerPrefsKeys.cpuThreads),
         ServerLaunchSettings.defaultCpuThreads,
@@ -325,6 +519,29 @@ void main() {
       expect(serverProvider.displayAddress, '127.0.0.1:8080');
     });
   });
+}
+
+Finder _serverDropdown<T>(String key) => find.descendant(
+  of: find.byKey(Key(key)),
+  matching: find.byType(DropdownButtonFormField<T>),
+);
+
+Future<void> _selectServerDropdown<T>(
+  WidgetTester tester,
+  String key,
+  String option,
+) async {
+  final dropdown = _serverDropdown<T>(key);
+  await tester.scrollUntilVisible(
+    dropdown,
+    300,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(dropdown);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(option).last);
+  await tester.pumpAndSettle();
 }
 
 class _TestApp extends StatelessWidget {
@@ -368,6 +585,7 @@ class _CompleterServerLaunchSettingsLoader extends ServerLaunchSettingsLoader {
 }
 
 class _FakeLlamaServerService implements LlamaServerService {
+  int startCalls = 0;
   final StreamController<bool> _runningStateController =
       StreamController<bool>.broadcast();
 
@@ -392,7 +610,10 @@ class _FakeLlamaServerService implements LlamaServerService {
   void initForegroundTask() {}
 
   @override
-  Future<bool> startServer({List<String>? args}) async => true;
+  Future<bool> startServer({List<String>? args}) async {
+    startCalls++;
+    return true;
+  }
 
   @override
   Future<bool> stopServer() async => true;

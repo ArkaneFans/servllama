@@ -33,7 +33,19 @@ class ServerLaunchArgsBuilder {
       '${settings.imageMaxTokens}',
       '--flash-attn',
       settings.flashAttentionMode.cliValue,
+      '--cache-type-k',
+      settings.cacheTypeK.cliValue,
+      '--cache-type-v',
+      settings.cacheTypeV.cliValue,
     ];
+    if (settings.embeddingMode) {
+      args.add('--embeddings');
+      if (settings.embeddingPooling != EmbeddingPooling.auto) {
+        args
+          ..add('--pooling')
+          ..add(settings.embeddingPooling.name);
+      }
+    }
     if (mmprojPath != null && mmprojPath.isNotEmpty) {
       args
         ..add('--mmproj')
@@ -69,7 +81,9 @@ class ServerLaunchArgsBuilder {
         return const <String>['--device', 'none'];
       case LlamaCppBackend.opencl:
       case LlamaCppBackend.hexagon:
-        final fallback = backend == LlamaCppBackend.opencl ? 'GPUOpenCL' : 'HTP0';
+        final fallback = backend == LlamaCppBackend.opencl
+            ? 'GPUOpenCL'
+            : 'HTP0';
         return <String>[
           '--device',
           (deviceName == null || deviceName.isEmpty) ? fallback : deviceName,

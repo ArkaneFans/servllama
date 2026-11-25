@@ -12,6 +12,7 @@ void main() {
   late KvStorage storage;
   late ServerLaunchSettingsLoader loader;
   setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
     storage = KvStorage();
     loader = ServerLaunchSettingsLoader(kvStorage: storage);
   });
@@ -23,6 +24,10 @@ void main() {
     expect(settings.apiKey, isEmpty);
     expect(settings.contextSize, ServerLaunchSettings.defaultContextSize);
     expect(settings.cpuThreads, ServerLaunchSettings.defaultCpuThreads);
+    expect(settings.embeddingMode, isFalse);
+    expect(settings.embeddingPooling, EmbeddingPooling.auto);
+    expect(settings.cacheTypeK, KvCacheType.f16);
+    expect(settings.cacheTypeV, KvCacheType.f16);
     expect(settings.mnnBackend, MnnBackend.cpu);
     expect(settings.llamaCppBackend, LlamaCppBackend.cpu);
   });
@@ -40,7 +45,11 @@ void main() {
           batchSize: 512,
           parallelSlots: 2,
           imageMaxTokens: 768,
+          embeddingMode: true,
+          embeddingPooling: EmbeddingPooling.last,
           flashAttentionMode: FlashAttentionMode.enabled,
+          cacheTypeK: KvCacheType.iq4Nl,
+          cacheTypeV: KvCacheType.q4_0,
           useMmap: false,
           logEnabled: false,
           logLevel: ServerLogLevel.debug,
@@ -63,7 +72,11 @@ void main() {
       expect(restored.batchSize, 512);
       expect(restored.parallelSlots, 2);
       expect(restored.imageMaxTokens, 768);
+      expect(restored.embeddingMode, isTrue);
+      expect(restored.embeddingPooling, EmbeddingPooling.last);
       expect(restored.flashAttentionMode, FlashAttentionMode.enabled);
+      expect(restored.cacheTypeK, KvCacheType.iq4Nl);
+      expect(restored.cacheTypeV, KvCacheType.q4_0);
       expect(restored.useMmap, isFalse);
       expect(restored.logEnabled, isFalse);
       expect(restored.logLevel, ServerLogLevel.debug);
@@ -82,6 +95,9 @@ void main() {
       ServerPrefsKeys.apiKey: '  key  ',
       ServerPrefsKeys.contextSize: 1,
       ServerPrefsKeys.cpuThreads: -1,
+      ServerPrefsKeys.embeddingPooling: 'none',
+      ServerPrefsKeys.cacheTypeK: 'unknown',
+      ServerPrefsKeys.cacheTypeV: 'q2_k',
       ServerPrefsKeys.mnnBackend: 'withdrawn',
       ServerPrefsKeys.llamaCppBackend: 'withdrawn',
     });
@@ -93,9 +109,30 @@ void main() {
     expect(settings.apiKey, 'key');
     expect(settings.contextSize, ServerLaunchSettings.minContextSize);
     expect(settings.cpuThreads, ServerLaunchSettings.defaultCpuThreads);
+    expect(settings.embeddingMode, isFalse);
+    expect(settings.embeddingPooling, EmbeddingPooling.auto);
+    expect(settings.cacheTypeK, KvCacheType.f16);
+    expect(settings.cacheTypeV, KvCacheType.f16);
     expect(settings.mnnBackend, MnnBackend.cpu);
     expect(settings.llamaCppBackend, LlamaCppBackend.cpu);
     expect(await storage.getString(ServerPrefsKeys.mnnBackend), 'cpu');
     expect(await storage.getString(ServerPrefsKeys.llamaCppBackend), 'cpu');
+  });
+
+  test('disabling embedding mode preserves pooling across reloads', () async {
+    await loader.save(
+      const ServerLaunchSettings(
+        embeddingMode: true,
+        embeddingPooling: EmbeddingPooling.mean,
+      ),
+    );
+    final enabled = await loader.load();
+    await loader.save(enabled.copyWith(embeddingMode: false));
+
+    final restored = await ServerLaunchSettingsLoader(
+      kvStorage: storage,
+    ).load();
+    expect(restored.embeddingMode, isFalse);
+    expect(restored.embeddingPooling, EmbeddingPooling.mean);
   });
 }

@@ -481,6 +481,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get serverConfigSectionInference => '推理参数';
 
   @override
+  String get serverConfigEmbeddingMode => '向量模式';
+
+  @override
+  String get serverConfigEmbeddingModeDescription => '用于专用向量模型，配置在下次启动服务器时生效。';
+
+  @override
+  String get serverConfigEmbeddingModeWarning => '启用向量模式后，本地服务器只能生成向量，无法进行聊天。';
+
+  @override
+  String get serverConfigEmbeddingPooling => '向量池化方式';
+
+  @override
+  String get serverConfigEmbeddingPoolingDescription =>
+      '通常使用模型默认，或按模型要求选择 last、mean、cls。';
+
+  @override
+  String get serverConfigEmbeddingPoolingAuto => '模型默认';
+
+  @override
   String get serverConfigContextSize => '上下文长度';
 
   @override
@@ -523,6 +542,19 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get serverConfigFlashAttentionDescription => '降低某些模型的内存使用量和推理时间';
+
+  @override
+  String get serverConfigCacheTypeK => 'K 缓存类型';
+
+  @override
+  String get serverConfigCacheTypeKDescription => '默认 f16，量化类型可减少内存占用。';
+
+  @override
+  String get serverConfigCacheTypeV => 'V 缓存类型';
+
+  @override
+  String get serverConfigCacheTypeVDescription =>
+      '默认 f16。量化类型需要 Flash Attention 设为自动或启用，并由模型和后端支持。';
 
   @override
   String get serverConfigUseMmap => '使用 mmap 内存映射';

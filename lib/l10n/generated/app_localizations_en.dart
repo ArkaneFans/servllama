@@ -493,6 +493,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverConfigSectionInference => 'Inference';
 
   @override
+  String get serverConfigEmbeddingMode => 'Embedding mode';
+
+  @override
+  String get serverConfigEmbeddingModeDescription =>
+      'For dedicated embedding models. Takes effect the next time the server starts.';
+
+  @override
+  String get serverConfigEmbeddingModeWarning =>
+      'In embedding mode, the local server can only generate embeddings and cannot be used for chat.';
+
+  @override
+  String get serverConfigEmbeddingPooling => 'Embedding pooling';
+
+  @override
+  String get serverConfigEmbeddingPoolingDescription =>
+      'Use the model default, or select last, mean or cls as required by the model.';
+
+  @override
+  String get serverConfigEmbeddingPoolingAuto => 'Model default';
+
+  @override
   String get serverConfigContextSize => 'Context size';
 
   @override
@@ -539,6 +560,20 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get serverConfigFlashAttentionDescription =>
       'Reduces memory usage and inference time for some models';
+
+  @override
+  String get serverConfigCacheTypeK => 'K cache type';
+
+  @override
+  String get serverConfigCacheTypeKDescription =>
+      'Default: f16. Quantized types can reduce memory usage.';
+
+  @override
+  String get serverConfigCacheTypeV => 'V cache type';
+
+  @override
+  String get serverConfigCacheTypeVDescription =>
+      'Default: f16. Quantized types require Flash Attention set to Auto or Enable, with model and backend support.';
 
   @override
   String get serverConfigUseMmap => 'Use mmap';

@@ -1010,6 +1010,42 @@ abstract class AppLocalizations {
   /// **'Inference'**
   String get serverConfigSectionInference;
 
+  /// No description provided for @serverConfigEmbeddingMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Embedding mode'**
+  String get serverConfigEmbeddingMode;
+
+  /// No description provided for @serverConfigEmbeddingModeDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'For dedicated embedding models. Takes effect the next time the server starts.'**
+  String get serverConfigEmbeddingModeDescription;
+
+  /// No description provided for @serverConfigEmbeddingModeWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'In embedding mode, the local server can only generate embeddings and cannot be used for chat.'**
+  String get serverConfigEmbeddingModeWarning;
+
+  /// No description provided for @serverConfigEmbeddingPooling.
+  ///
+  /// In en, this message translates to:
+  /// **'Embedding pooling'**
+  String get serverConfigEmbeddingPooling;
+
+  /// No description provided for @serverConfigEmbeddingPoolingDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the model default, or select last, mean or cls as required by the model.'**
+  String get serverConfigEmbeddingPoolingDescription;
+
+  /// No description provided for @serverConfigEmbeddingPoolingAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Model default'**
+  String get serverConfigEmbeddingPoolingAuto;
+
   /// No description provided for @serverConfigContextSize.
   ///
   /// In en, this message translates to:
@@ -1093,6 +1129,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reduces memory usage and inference time for some models'**
   String get serverConfigFlashAttentionDescription;
+
+  /// No description provided for @serverConfigCacheTypeK.
+  ///
+  /// In en, this message translates to:
+  /// **'K cache type'**
+  String get serverConfigCacheTypeK;
+
+  /// No description provided for @serverConfigCacheTypeKDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Default: f16. Quantized types can reduce memory usage.'**
+  String get serverConfigCacheTypeKDescription;
+
+  /// No description provided for @serverConfigCacheTypeV.
+  ///
+  /// In en, this message translates to:
+  /// **'V cache type'**
+  String get serverConfigCacheTypeV;
+
+  /// No description provided for @serverConfigCacheTypeVDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Default: f16. Quantized types require Flash Attention set to Auto or Enable, with model and backend support.'**
+  String get serverConfigCacheTypeVDescription;
 
   /// No description provided for @serverConfigUseMmap.
   ///

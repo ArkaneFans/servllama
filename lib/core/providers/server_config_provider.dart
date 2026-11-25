@@ -63,7 +63,11 @@ class ServerConfigProvider extends ChangeNotifier {
   int get batchSize => _settings.batchSize;
   int get parallelSlots => _settings.parallelSlots;
   int get imageMaxTokens => _settings.imageMaxTokens;
+  bool get embeddingMode => _settings.embeddingMode;
+  EmbeddingPooling get embeddingPooling => _settings.embeddingPooling;
   FlashAttentionMode get flashAttentionMode => _settings.flashAttentionMode;
+  KvCacheType get cacheTypeK => _settings.cacheTypeK;
+  KvCacheType get cacheTypeV => _settings.cacheTypeV;
   bool get useMmap => _settings.useMmap;
   bool get logEnabled => _settings.logEnabled;
   ServerLogLevel get logLevel => _settings.logLevel;
@@ -220,8 +224,24 @@ class ServerConfigProvider extends ChangeNotifier {
     );
   }
 
+  Future<void> updateEmbeddingMode(bool value) {
+    return _apply(_settings.copyWith(embeddingMode: value));
+  }
+
+  Future<void> updateEmbeddingPooling(EmbeddingPooling value) {
+    return _apply(_settings.copyWith(embeddingPooling: value));
+  }
+
   Future<void> updateFlashAttentionMode(FlashAttentionMode value) {
     return _apply(_settings.copyWith(flashAttentionMode: value));
+  }
+
+  Future<void> updateCacheTypeK(KvCacheType value) {
+    return _apply(_settings.copyWith(cacheTypeK: value));
+  }
+
+  Future<void> updateCacheTypeV(KvCacheType value) {
+    return _apply(_settings.copyWith(cacheTypeV: value));
   }
 
   Future<void> updateUseMmap(bool value) {
@@ -445,7 +465,11 @@ class ServerConfigProvider extends ChangeNotifier {
         a.batchSize == b.batchSize &&
         a.parallelSlots == b.parallelSlots &&
         a.imageMaxTokens == b.imageMaxTokens &&
+        a.embeddingMode == b.embeddingMode &&
+        a.embeddingPooling == b.embeddingPooling &&
         a.flashAttentionMode == b.flashAttentionMode &&
+        a.cacheTypeK == b.cacheTypeK &&
+        a.cacheTypeV == b.cacheTypeV &&
         a.useMmap == b.useMmap &&
         a.logEnabled == b.logEnabled &&
         a.logLevel == b.logLevel &&

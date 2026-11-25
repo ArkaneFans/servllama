@@ -192,6 +192,56 @@ class _ServerConfigViewState extends State<_ServerConfigView> {
                               title: l10n.serverConfigSectionInference,
                               child: SettingsTileList(
                                 children: [
+                                  Column(
+                                    children: [
+                                      SwitchSettingTile(
+                                        key: const Key(
+                                          'server_config_embedding_mode',
+                                        ),
+                                        title: l10n.serverConfigEmbeddingMode,
+                                        subtitle: l10n
+                                            .serverConfigEmbeddingModeDescription,
+                                        value: provider.embeddingMode,
+                                        onChanged: provider.updateEmbeddingMode,
+                                      ),
+                                      if (provider.embeddingMode) ...[
+                                        const SizedBox(height: 10),
+                                        NoticeBanner(
+                                          key: const Key(
+                                            'server_config_embedding_warning',
+                                          ),
+                                          tone: StatusTone.warning,
+                                          icon: Icons.info_outline_rounded,
+                                          message: l10n
+                                              .serverConfigEmbeddingModeWarning,
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                  if (provider.embeddingMode)
+                                    _ServerDropdownSetting<EmbeddingPooling>(
+                                      key: const Key(
+                                        'server_config_embedding_pooling',
+                                      ),
+                                      label: l10n.serverConfigEmbeddingPooling,
+                                      description: l10n
+                                          .serverConfigEmbeddingPoolingDescription,
+                                      value: provider.embeddingPooling,
+                                      items: [
+                                        for (final pooling
+                                            in EmbeddingPooling.values)
+                                          DropdownMenuItem(
+                                            value: pooling,
+                                            child: Text(
+                                              pooling == EmbeddingPooling.auto
+                                                  ? l10n.serverConfigEmbeddingPoolingAuto
+                                                  : pooling.name,
+                                            ),
+                                          ),
+                                      ],
+                                      onChanged:
+                                          provider.updateEmbeddingPooling,
+                                    ),
                                   SliderNumberSetting(
                                     label: l10n.serverConfigContextSize,
                                     description:
@@ -288,6 +338,40 @@ class _ServerConfigViewState extends State<_ServerConfigView> {
                                     ],
                                     onChanged:
                                         provider.updateFlashAttentionMode,
+                                  ),
+                                  _ServerDropdownSetting<KvCacheType>(
+                                    key: const Key(
+                                      'server_config_cache_type_k',
+                                    ),
+                                    label: l10n.serverConfigCacheTypeK,
+                                    description:
+                                        l10n.serverConfigCacheTypeKDescription,
+                                    value: provider.cacheTypeK,
+                                    items: [
+                                      for (final type in KvCacheType.values)
+                                        DropdownMenuItem(
+                                          value: type,
+                                          child: Text(type.cliValue),
+                                        ),
+                                    ],
+                                    onChanged: provider.updateCacheTypeK,
+                                  ),
+                                  _ServerDropdownSetting<KvCacheType>(
+                                    key: const Key(
+                                      'server_config_cache_type_v',
+                                    ),
+                                    label: l10n.serverConfigCacheTypeV,
+                                    description:
+                                        l10n.serverConfigCacheTypeVDescription,
+                                    value: provider.cacheTypeV,
+                                    items: [
+                                      for (final type in KvCacheType.values)
+                                        DropdownMenuItem(
+                                          value: type,
+                                          child: Text(type.cliValue),
+                                        ),
+                                    ],
+                                    onChanged: provider.updateCacheTypeV,
                                   ),
                                   SwitchSettingTile(
                                     title: l10n.serverConfigUseMmap,
@@ -419,5 +503,57 @@ class _ServerConfigViewState extends State<_ServerConfigView> {
   static int _roundToStep(int value, int step) {
     final roundedValue = (value / step).round() * step;
     return roundedValue < step ? step : roundedValue;
+  }
+}
+
+class _ServerDropdownSetting<T> extends StatelessWidget {
+  const _ServerDropdownSetting({
+    super.key,
+    required this.label,
+    required this.description,
+    required this.value,
+    required this.items,
+    required this.onChanged,
+  });
+
+  final String label;
+  final String description;
+  final T value;
+  final List<DropdownMenuItem<T>> items;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          description,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+            height: 1.35,
+          ),
+        ),
+        const SizedBox(height: 10),
+        DropdownButtonFormField<T>(
+          key: ValueKey(value),
+          initialValue: value,
+          isExpanded: true,
+          decoration: const InputDecoration(border: OutlineInputBorder()),
+          items: items,
+          onChanged: (next) {
+            if (next != null) onChanged(next);
+          },
+        ),
+      ],
+    );
   }
 }
