@@ -28,6 +28,7 @@ void main() {
     expect(settings.embeddingPooling, EmbeddingPooling.auto);
     expect(settings.cacheTypeK, KvCacheType.f16);
     expect(settings.cacheTypeV, KvCacheType.f16);
+    expect(settings.customArgs, isEmpty);
     expect(settings.mnnBackend, MnnBackend.cpu);
     expect(settings.llamaCppBackend, LlamaCppBackend.cpu);
   });
@@ -51,6 +52,7 @@ void main() {
           cacheTypeK: KvCacheType.iq4Nl,
           cacheTypeV: KvCacheType.q4_0,
           useMmap: false,
+          customArgs: '--threads-batch 4\n--ubatch-size 128',
           logEnabled: false,
           logLevel: ServerLogLevel.debug,
           llamaCppBackend: LlamaCppBackend.hexagon,
@@ -78,6 +80,7 @@ void main() {
       expect(restored.cacheTypeK, KvCacheType.iq4Nl);
       expect(restored.cacheTypeV, KvCacheType.q4_0);
       expect(restored.useMmap, isFalse);
+      expect(restored.customArgs, '--threads-batch 4\n--ubatch-size 128');
       expect(restored.logEnabled, isFalse);
       expect(restored.logLevel, ServerLogLevel.debug);
       expect(restored.llamaCppBackend, LlamaCppBackend.hexagon);
@@ -135,4 +138,18 @@ void main() {
     expect(restored.embeddingMode, isFalse);
     expect(restored.embeddingPooling, EmbeddingPooling.mean);
   });
+
+  test(
+    'preserves raw input, including an unfinished edit, across reloads',
+    () async {
+      const draft = '  --chat-template-file "unfinished path\n';
+      await loader.save(const ServerLaunchSettings(customArgs: draft));
+      final restored = await ServerLaunchSettingsLoader(
+        kvStorage: storage,
+      ).load();
+      expect(restored.customArgs, draft);
+      await loader.save(restored.copyWith(customArgs: ''));
+      expect((await loader.load()).customArgs, isEmpty);
+    },
+  );
 }

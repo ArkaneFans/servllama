@@ -103,6 +103,7 @@ void main() {
       SharedPreferences.setMockInitialValues(<String, Object>{
         ServerPrefsKeys.embeddingMode: true,
         ServerPrefsKeys.cacheTypeK: 'q8_0',
+        ServerPrefsKeys.customArgs: '--port 9001',
       });
       final kvStorage = KvStorage();
       final backendService = FakeMnnBackendService();
@@ -177,6 +178,8 @@ void main() {
       );
       expect(find.byKey(const Key('server_config_cache_type_k')), findsNothing);
       expect(find.byKey(const Key('server_config_cache_type_v')), findsNothing);
+      expect(configProvider.customArgs, '--port 9001');
+      expect(find.byKey(const Key('server_config_custom_args')), findsNothing);
     });
 
     testWidgets('saves port changes immediately to server configuration', (
@@ -391,6 +394,113 @@ void main() {
       },
     );
 
+    testWidgets(
+      'restores, saves and validates custom arguments without starting the server',
+      (tester) async {
+        const savedArgs = '  --threads-batch 6\n--ubatch-size 128  ';
+        SharedPreferences.setMockInitialValues({
+          ServerPrefsKeys.customArgs: savedArgs,
+        });
+        final storage = KvStorage();
+        final configProvider = ServerConfigProvider(
+          kvStorage: storage,
+          llamaCppDeviceProbeService: LlamaCppDeviceProbeService(
+            resultOverride: () => LlamaCppDeviceProbeResult.cpuOnly,
+          ),
+        );
+        final serverService = _FakeLlamaServerService();
+        final serverProvider = EngineRuntimeProvider(
+          kvStorage: KvStorage(),
+          llamaCppAdapter: LlamaCppEngineAdapter(
+            serverService: serverService,
+            settingsLoader: _FixedServerLaunchSettingsLoader(
+              const ServerLaunchSettings(),
+            ),
+            modelRepository: _FixedModelStoragePaths('C:\\app\\models'),
+          ),
+          mnnAdapter: StubEngineAdapter(),
+          settingsLoader: _FixedServerLaunchSettingsLoader(
+            const ServerLaunchSettings(),
+          ),
+        );
+        addTearDown(() {
+          configProvider.dispose();
+          serverProvider.dispose();
+          serverService.dispose();
+        });
+        tester.view.physicalSize = const Size(420, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.runAsync(serverProvider.ensureRestored);
+        await tester.pumpWidget(
+          _TestApp(
+            serverProvider: serverProvider,
+            child: ServerConfigPage(provider: configProvider),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final setting = find.byKey(const Key('server_config_custom_args'));
+        await tester.scrollUntilVisible(
+          setting,
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        final field = find.descendant(
+          of: setting,
+          matching: find.byType(TextField),
+        );
+        final input = tester.widget<TextField>(field);
+        expect(find.text('自定义启动参数'), findsOneWidget);
+        expect(input.controller?.text, savedArgs);
+        expect(input.minLines, 3);
+        expect(input.maxLines, 6);
+        expect(input.autocorrect, isFalse);
+        expect(input.smartQuotesType, SmartQuotesType.disabled);
+        expect(input.smartDashesType, SmartDashesType.disabled);
+
+        const updated =
+            '--ctx-size 16384\n--chat-template-file "/templates/my template.jinja"';
+        await tester.enterText(field, updated);
+        await tester.pumpAndSettle();
+        expect(configProvider.customArgs, updated);
+        expect(await storage.getString(ServerPrefsKeys.customArgs), updated);
+        expect(tester.widget<TextField>(field).decoration?.errorText, isNull);
+
+        await tester.enterText(field, '--value "unfinished');
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<TextField>(field).decoration?.errorText,
+          '请补全未闭合的单引号或双引号。',
+        );
+        expect(
+          await storage.getString(ServerPrefsKeys.customArgs),
+          '--value "unfinished',
+        );
+
+        await tester.enterText(field, '--port 9001');
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<TextField>(field).decoration?.errorText,
+          contains('--port 由应用管理'),
+        );
+        expect(configProvider.port, 8080);
+        expect(serverProvider.displayAddress, '127.0.0.1:8080');
+
+        await tester.enterText(field, '--some-future-option 7');
+        await tester.pumpAndSettle();
+        expect(tester.widget<TextField>(field).decoration?.errorText, isNull);
+        await configProvider.resetToDefaults();
+        await tester.pumpAndSettle();
+        expect(tester.widget<TextField>(field).controller?.text, isEmpty);
+        expect(await storage.getString(ServerPrefsKeys.customArgs), isEmpty);
+        expect(serverService.startCalls, 0);
+        expect(serverProvider.activeModelId, isNull);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
     testWidgets('restores defaults only after confirmation', (tester) async {
       SharedPreferences.setMockInitialValues(<String, Object>{
         ServerPrefsKeys.listenMode: ServerListenMode.allInterfaces.name,
@@ -400,6 +510,7 @@ void main() {
         ServerPrefsKeys.embeddingPooling: 'last',
         ServerPrefsKeys.cacheTypeK: 'q8_0',
         ServerPrefsKeys.cacheTypeV: 'q4_0',
+        ServerPrefsKeys.customArgs: '--threads-batch 6',
       });
 
       final kvStorage = KvStorage();
@@ -466,6 +577,7 @@ void main() {
       expect(await kvStorage.getInt(ServerPrefsKeys.port), 9000);
       expect(configProvider.embeddingMode, isTrue);
       expect(configProvider.cacheTypeK, KvCacheType.q8_0);
+      expect(configProvider.customArgs, '--threads-batch 6');
 
       await tester.ensureVisible(restoreDefaultTile);
       await tester.tap(restoreDefaultTile);
@@ -480,6 +592,7 @@ void main() {
       expect(configProvider.embeddingPooling, EmbeddingPooling.auto);
       expect(configProvider.cacheTypeK, KvCacheType.f16);
       expect(configProvider.cacheTypeV, KvCacheType.f16);
+      expect(configProvider.customArgs, isEmpty);
       expect(configProvider.cpuThreads, ServerLaunchSettings.defaultCpuThreads);
       expect(
         configProvider.parallelSlots,
@@ -501,6 +614,7 @@ void main() {
       );
       expect(await kvStorage.getString(ServerPrefsKeys.cacheTypeK), 'f16');
       expect(await kvStorage.getString(ServerPrefsKeys.cacheTypeV), 'f16');
+      expect(await kvStorage.getString(ServerPrefsKeys.customArgs), isEmpty);
       expect(
         await kvStorage.getInt(ServerPrefsKeys.cpuThreads),
         ServerLaunchSettings.defaultCpuThreads,

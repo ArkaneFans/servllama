@@ -8,6 +8,7 @@ import 'package:servllama/core/models/server_launch_settings.dart';
 import 'package:servllama/core/services/app_l10n_service.dart';
 import 'package:servllama/core/services/engines/mnn_backend_service.dart';
 import 'package:servllama/core/services/llama_cpp_device_probe_service.dart';
+import 'package:servllama/core/services/server_custom_args_parser.dart';
 import 'package:servllama/core/services/server_launch_settings_loader.dart';
 import 'package:servllama/core/storage/kv_storage.dart';
 
@@ -69,6 +70,16 @@ class ServerConfigProvider extends ChangeNotifier {
   KvCacheType get cacheTypeK => _settings.cacheTypeK;
   KvCacheType get cacheTypeV => _settings.cacheTypeV;
   bool get useMmap => _settings.useMmap;
+  String get customArgs => _settings.customArgs;
+  ServerCustomArgsException? get customArgsError {
+    try {
+      const ServerCustomArgsParser().parse(customArgs);
+      return null;
+    } on ServerCustomArgsException catch (error) {
+      return error;
+    }
+  }
+
   bool get logEnabled => _settings.logEnabled;
   ServerLogLevel get logLevel => _settings.logLevel;
   LlamaCppBackend get llamaCppBackend => _settings.llamaCppBackend;
@@ -246,6 +257,10 @@ class ServerConfigProvider extends ChangeNotifier {
 
   Future<void> updateUseMmap(bool value) {
     return _apply(_settings.copyWith(useMmap: value));
+  }
+
+  Future<void> updateCustomArgs(String value) {
+    return _apply(_settings.copyWith(customArgs: value));
   }
 
   Future<void> updateLogEnabled(bool value) {
@@ -471,6 +486,7 @@ class ServerConfigProvider extends ChangeNotifier {
         a.cacheTypeK == b.cacheTypeK &&
         a.cacheTypeV == b.cacheTypeV &&
         a.useMmap == b.useMmap &&
+        a.customArgs == b.customArgs &&
         a.logEnabled == b.logEnabled &&
         a.logLevel == b.logLevel &&
         a.llamaCppBackend == b.llamaCppBackend &&

@@ -8,6 +8,7 @@ import 'package:servllama/core/providers/server_config_provider.dart';
 import 'package:servllama/core/providers/engine_runtime_provider.dart';
 import 'package:servllama/features/server/widgets/llama_cpp_backend_settings.dart';
 import 'package:servllama/features/server/widgets/mnn_backend_settings.dart';
+import 'package:servllama/shared/l10n/runtime_labels.dart';
 import 'package:servllama/shared/widgets/outlined_text_setting.dart';
 import 'package:servllama/shared/widgets/segmented_setting.dart';
 import 'package:servllama/shared/widgets/settings_section.dart';
@@ -71,6 +72,7 @@ class _ServerConfigViewState extends State<_ServerConfigView> {
     return Consumer<ServerConfigProvider>(
       builder: (context, provider, _) {
         final l10n = context.l10n;
+        final customArgsError = provider.customArgsError;
         final activeEngine = context
             .select<EngineRuntimeProvider, InferenceEngine>(
               (runtime) => runtime.activeEngine,
@@ -362,6 +364,25 @@ class _ServerConfigViewState extends State<_ServerConfigView> {
                                     subtitle: l10n.serverConfigUseMmapSubtitle,
                                     value: provider.useMmap,
                                     onChanged: provider.updateUseMmap,
+                                  ),
+                                  OutlinedTextSetting(
+                                    key: const Key('server_config_custom_args'),
+                                    label: l10n.serverConfigCustomArgs,
+                                    description:
+                                        l10n.serverConfigCustomArgsDescription,
+                                    hintText: l10n.serverConfigCustomArgsHint,
+                                    value: provider.customArgs,
+                                    keyboardType: TextInputType.multiline,
+                                    minLines: 3,
+                                    maxLines: 6,
+                                    autocorrect: false,
+                                    errorText: customArgsError == null
+                                        ? null
+                                        : RuntimeLabels.serverCustomArgsError(
+                                            l10n,
+                                            customArgsError,
+                                          ),
+                                    onChanged: provider.updateCustomArgs,
                                   ),
                                 ],
                               ),

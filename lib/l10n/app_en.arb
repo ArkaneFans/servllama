@@ -236,6 +236,20 @@
   "serverConfigCacheTypeVDescription": "Default: f16. Quantized types require Flash Attention set to Auto or Enable, with model and backend support.",
   "serverConfigUseMmap": "Use mmap",
   "serverConfigUseMmapSubtitle": "Improves model loading performance",
+  "serverConfigCustomArgs": "Custom startup arguments",
+  "serverConfigCustomArgsDescription": "Append extra arguments after page settings; repeated scalar options use the custom value. Applies on the next start. Separate arguments with spaces or newlines and quote values containing spaces.",
+  "serverConfigCustomArgsHint": "--threads-batch 4\n--ubatch-size 128\n--no-context-shift",
+  "serverConfigCustomArgsUnclosedQuote": "Close the single or double quote.",
+  "serverConfigCustomArgsTrailingEscape": "Add a character after the trailing backslash, or remove it.",
+  "serverConfigCustomArgsNullCharacter": "Startup arguments cannot contain a null character.",
+  "serverConfigCustomArgsProtectedArgument": "{argument} is managed by the app. Change connection or model settings through the existing controls.",
+  "@serverConfigCustomArgsProtectedArgument": {
+    "placeholders": {
+      "argument": {
+        "type": "String"
+      }
+    }
+  },
   "llamaCppBackendTitle": "Acceleration backend",
   "llamaCppBackendNextStart": "Changes apply the next time the server starts.",
   "llamaCppBackendRefresh": "Check available backends",
@@ -474,6 +488,7 @@
   },
   "runtimeErrorModelLoadFailed": "Failed to load the model.",
   "runtimeErrorServerStartFailed": "The service failed to start. Check the logs.",
+  "runtimeErrorInvalidServerArguments": "Custom startup arguments are invalid. Check the input in server configuration.",
   "runtimeErrorServerStopFailed": "The service failed to stop.",
   "runtimeErrorModelRequired": "Select a model first.",
   "runtimeErrorEngineUnavailable": "This engine is unavailable on this device.",

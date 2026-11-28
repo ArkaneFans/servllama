@@ -560,6 +560,31 @@ class AppLocalizationsZh extends AppLocalizations {
   String get serverConfigUseMmapSubtitle => '提高模型的加载性能';
 
   @override
+  String get serverConfigCustomArgs => '自定义启动参数';
+
+  @override
+  String get serverConfigCustomArgsDescription =>
+      '追加到页面配置生成的参数后，重复的标量参数采用自定义值，下次启动生效。使用空格或换行分隔，含空格的值请加引号。';
+
+  @override
+  String get serverConfigCustomArgsHint =>
+      '--threads-batch 4\n--ubatch-size 128\n--no-context-shift';
+
+  @override
+  String get serverConfigCustomArgsUnclosedQuote => '请补全未闭合的单引号或双引号。';
+
+  @override
+  String get serverConfigCustomArgsTrailingEscape => '末尾反斜杠后缺少字符，请补全或移除反斜杠。';
+
+  @override
+  String get serverConfigCustomArgsNullCharacter => '启动参数不能包含空字符。';
+
+  @override
+  String serverConfigCustomArgsProtectedArgument(String argument) {
+    return '$argument 由应用管理，请通过已有的连接配置或模型管理入口修改。';
+  }
+
+  @override
   String get llamaCppBackendTitle => '加速后端';
 
   @override
@@ -899,6 +924,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get runtimeErrorServerStartFailed => '服务启动失败，请查看日志。';
+
+  @override
+  String get runtimeErrorInvalidServerArguments => '自定义启动参数无效，请在服务器配置中检查输入。';
 
   @override
   String get runtimeErrorServerStopFailed => '服务停止失败。';

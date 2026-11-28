@@ -1160,6 +1160,48 @@ abstract class AppLocalizations {
   /// **'Improves model loading performance'**
   String get serverConfigUseMmapSubtitle;
 
+  /// No description provided for @serverConfigCustomArgs.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom startup arguments'**
+  String get serverConfigCustomArgs;
+
+  /// No description provided for @serverConfigCustomArgsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Append extra arguments after page settings; repeated scalar options use the custom value. Applies on the next start. Separate arguments with spaces or newlines and quote values containing spaces.'**
+  String get serverConfigCustomArgsDescription;
+
+  /// No description provided for @serverConfigCustomArgsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'--threads-batch 4\n--ubatch-size 128\n--no-context-shift'**
+  String get serverConfigCustomArgsHint;
+
+  /// No description provided for @serverConfigCustomArgsUnclosedQuote.
+  ///
+  /// In en, this message translates to:
+  /// **'Close the single or double quote.'**
+  String get serverConfigCustomArgsUnclosedQuote;
+
+  /// No description provided for @serverConfigCustomArgsTrailingEscape.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a character after the trailing backslash, or remove it.'**
+  String get serverConfigCustomArgsTrailingEscape;
+
+  /// No description provided for @serverConfigCustomArgsNullCharacter.
+  ///
+  /// In en, this message translates to:
+  /// **'Startup arguments cannot contain a null character.'**
+  String get serverConfigCustomArgsNullCharacter;
+
+  /// No description provided for @serverConfigCustomArgsProtectedArgument.
+  ///
+  /// In en, this message translates to:
+  /// **'{argument} is managed by the app. Change connection or model settings through the existing controls.'**
+  String serverConfigCustomArgsProtectedArgument(String argument);
+
   /// No description provided for @llamaCppBackendTitle.
   ///
   /// In en, this message translates to:
@@ -1756,6 +1798,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The service failed to start. Check the logs.'**
   String get runtimeErrorServerStartFailed;
+
+  /// No description provided for @runtimeErrorInvalidServerArguments.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom startup arguments are invalid. Check the input in server configuration.'**
+  String get runtimeErrorInvalidServerArguments;
 
   /// No description provided for @runtimeErrorServerStopFailed.
   ///

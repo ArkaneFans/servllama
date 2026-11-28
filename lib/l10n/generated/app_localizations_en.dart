@@ -579,6 +579,34 @@ class AppLocalizationsEn extends AppLocalizations {
       'Improves model loading performance';
 
   @override
+  String get serverConfigCustomArgs => 'Custom startup arguments';
+
+  @override
+  String get serverConfigCustomArgsDescription =>
+      'Append extra arguments after page settings; repeated scalar options use the custom value. Applies on the next start. Separate arguments with spaces or newlines and quote values containing spaces.';
+
+  @override
+  String get serverConfigCustomArgsHint =>
+      '--threads-batch 4\n--ubatch-size 128\n--no-context-shift';
+
+  @override
+  String get serverConfigCustomArgsUnclosedQuote =>
+      'Close the single or double quote.';
+
+  @override
+  String get serverConfigCustomArgsTrailingEscape =>
+      'Add a character after the trailing backslash, or remove it.';
+
+  @override
+  String get serverConfigCustomArgsNullCharacter =>
+      'Startup arguments cannot contain a null character.';
+
+  @override
+  String serverConfigCustomArgsProtectedArgument(String argument) {
+    return '$argument is managed by the app. Change connection or model settings through the existing controls.';
+  }
+
+  @override
   String get llamaCppBackendTitle => 'Acceleration backend';
 
   @override
@@ -937,6 +965,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get runtimeErrorServerStartFailed =>
       'The service failed to start. Check the logs.';
+
+  @override
+  String get runtimeErrorInvalidServerArguments =>
+      'Custom startup arguments are invalid. Check the input in server configuration.';
 
   @override
   String get runtimeErrorServerStopFailed => 'The service failed to stop.';

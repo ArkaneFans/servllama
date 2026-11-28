@@ -18,6 +18,7 @@ enum EngineRuntimeErrorKind {
   portInUse,
   modelLoadFailed,
   serverStartFailed,
+  invalidServerArguments,
   serverStopFailed,
   modelRequired,
   engineUnavailable,

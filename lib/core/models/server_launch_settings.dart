@@ -28,6 +28,7 @@ class ServerLaunchSettings {
     this.cacheTypeK = KvCacheType.f16,
     this.cacheTypeV = KvCacheType.f16,
     this.useMmap = true,
+    this.customArgs = '',
     this.logEnabled = true,
     this.logLevel = defaultLogLevel,
     this.llamaCppBackend = defaultLlamaCppBackend,
@@ -107,6 +108,7 @@ class ServerLaunchSettings {
   final KvCacheType cacheTypeK;
   final KvCacheType cacheTypeV;
   final bool useMmap;
+  final String customArgs;
   final bool logEnabled;
   final ServerLogLevel logLevel;
   final LlamaCppBackend llamaCppBackend;
@@ -134,6 +136,7 @@ class ServerLaunchSettings {
     KvCacheType? cacheTypeK,
     KvCacheType? cacheTypeV,
     bool? useMmap,
+    String? customArgs,
     bool? logEnabled,
     ServerLogLevel? logLevel,
     LlamaCppBackend? llamaCppBackend,
@@ -158,6 +161,7 @@ class ServerLaunchSettings {
       cacheTypeK: cacheTypeK ?? this.cacheTypeK,
       cacheTypeV: cacheTypeV ?? this.cacheTypeV,
       useMmap: useMmap ?? this.useMmap,
+      customArgs: customArgs ?? this.customArgs,
       logEnabled: logEnabled ?? this.logEnabled,
       logLevel: logLevel ?? this.logLevel,
       llamaCppBackend: llamaCppBackend ?? this.llamaCppBackend,

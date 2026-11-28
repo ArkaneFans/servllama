@@ -12,6 +12,10 @@ class OutlinedTextSetting extends StatefulWidget {
     this.keyboardType,
     this.obscureText = false,
     this.inputFormatters,
+    this.minLines,
+    this.maxLines = 1,
+    this.errorText,
+    this.autocorrect = true,
   });
 
   final String label;
@@ -22,6 +26,10 @@ class OutlinedTextSetting extends StatefulWidget {
   final TextInputType? keyboardType;
   final bool obscureText;
   final List<TextInputFormatter>? inputFormatters;
+  final int? minLines;
+  final int? maxLines;
+  final String? errorText;
+  final bool autocorrect;
 
   @override
   State<OutlinedTextSetting> createState() => _OutlinedTextSettingState();
@@ -84,8 +92,18 @@ class _OutlinedTextSettingState extends State<OutlinedTextSetting> {
           keyboardType: widget.keyboardType,
           obscureText: widget.obscureText,
           inputFormatters: widget.inputFormatters,
+          minLines: widget.minLines,
+          maxLines: widget.maxLines,
+          autocorrect: widget.autocorrect,
+          enableSuggestions: widget.autocorrect,
+          smartQuotesType: widget.autocorrect ? null : SmartQuotesType.disabled,
+          smartDashesType: widget.autocorrect ? null : SmartDashesType.disabled,
           onChanged: widget.onChanged,
-          decoration: InputDecoration(hintText: widget.hintText),
+          decoration: InputDecoration(
+            hintText: widget.hintText,
+            errorText: widget.errorText,
+            errorMaxLines: 4,
+          ),
         ),
       ],
     );

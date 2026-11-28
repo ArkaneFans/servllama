@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:servllama/core/models/llama_cpp_backend.dart';
 import 'package:servllama/core/models/server_launch_settings.dart';
+import 'package:servllama/core/services/server_custom_args_parser.dart';
 import 'package:servllama/core/services/server_launch_args_builder.dart';
 
 void main() {
@@ -248,6 +249,43 @@ void main() {
           offloadBackend: LlamaCppBackend.hexagon,
         ),
         containsAllInOrder(<String>['--device', 'HTP0', '-ngl', '24']),
+      );
+    });
+
+    test('appends custom options after all page and backend settings', () {
+      final defaults = builder.build(
+        const ServerLaunchSettings(),
+        modelPath: modelPath,
+        modelAlias: modelAlias,
+      );
+      final args = builder.build(
+        const ServerLaunchSettings(
+          customArgs:
+              '--ctx-size 8192\n--cache-type-k q8_0\n'
+              '--chat-template-file "/templates/my template.jinja"',
+        ),
+        modelPath: modelPath,
+        modelAlias: modelAlias,
+      );
+      expect(args.take(defaults.length), defaults);
+      expect(args.skip(defaults.length), [
+        '--ctx-size',
+        '8192',
+        '--cache-type-k',
+        'q8_0',
+        '--chat-template-file',
+        '/templates/my template.jinja',
+      ]);
+    });
+
+    test('blocks invalid saved custom arguments at the startup boundary', () {
+      expect(
+        () => builder.build(
+          const ServerLaunchSettings(customArgs: '--port 9001'),
+          modelPath: modelPath,
+          modelAlias: modelAlias,
+        ),
+        throwsA(isA<ServerCustomArgsException>()),
       );
     });
   });

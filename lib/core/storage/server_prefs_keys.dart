@@ -15,6 +15,7 @@ class ServerPrefsKeys {
   static const String cacheTypeK = 'server.cache_type_k';
   static const String cacheTypeV = 'server.cache_type_v';
   static const String useMmap = 'server.use_mmap';
+  static const String customArgs = 'server.custom_args';
   static const String logEnabled = 'server.log_enabled';
   static const String logLevel = 'server.log_level';
   static const String llamaCppBackend = 'server.llama_cpp_backend';
