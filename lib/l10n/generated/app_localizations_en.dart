@@ -493,15 +493,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverConfigSectionInference => 'Inference';
 
   @override
-  String get serverConfigEmbeddingMode => 'Embedding mode';
+  String get serverConfigEmbeddingMode => 'Enable embeddings';
 
   @override
   String get serverConfigEmbeddingModeDescription =>
-      'For dedicated embedding models. Takes effect the next time the server starts.';
-
-  @override
-  String get serverConfigEmbeddingModeWarning =>
-      'In embedding mode, the local server can only generate embeddings and cannot be used for chat.';
+      'Controls support for embedding model serving';
 
   @override
   String get serverConfigEmbeddingPooling => 'Embedding pooling';

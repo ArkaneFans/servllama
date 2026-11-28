@@ -51,4 +51,4 @@ The script enables CPU variants, OpenCL, and Hexagon, builds llama-server and th
 
 The Flutter app runs `libllama-server.so --list-devices` with the same `LD_LIBRARY_PATH` and `ADSP_LIBRARY_PATH` as a normal start. Settings expose CPU and Hexagon. Hexagon takes a configurable offload layer count. OpenCL is still packaged, but it is hidden because Adreno results are not reliable yet. If the saved accelerator is unavailable, startup falls back to CPU.
 
-Embedding mode, pooling and independent K/V cache types use the existing launch settings snapshot. See [server launch settings](../../docs/engineering/llama-server-settings.md) for defaults and the configuration-page behavior.
+Embedding enablement, pooling and independent K/V cache types use the existing launch settings snapshot. See [server launch settings](../../docs/engineering/llama-server-settings.md) for defaults and the configuration-page behavior.

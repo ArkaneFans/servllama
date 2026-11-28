@@ -481,13 +481,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get serverConfigSectionInference => '推理参数';
 
   @override
-  String get serverConfigEmbeddingMode => '向量模式';
+  String get serverConfigEmbeddingMode => '向量启用';
 
   @override
-  String get serverConfigEmbeddingModeDescription => '用于专用向量模型，配置在下次启动服务器时生效。';
-
-  @override
-  String get serverConfigEmbeddingModeWarning => '启用向量模式后，本地服务器只能生成向量，无法进行聊天。';
+  String get serverConfigEmbeddingModeDescription => '控制是否支持向量模型服务';
 
   @override
   String get serverConfigEmbeddingPooling => '向量池化方式';

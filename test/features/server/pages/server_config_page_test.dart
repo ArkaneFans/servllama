@@ -172,10 +172,6 @@ void main() {
         findsNothing,
       );
       expect(
-        find.byKey(const Key('server_config_embedding_warning')),
-        findsNothing,
-      );
-      expect(
         find.byKey(const Key('server_config_embedding_pooling')),
         findsNothing,
       );
@@ -290,10 +286,8 @@ void main() {
           scrollable: find.byType(Scrollable).first,
         );
         await tester.pumpAndSettle();
-        expect(
-          find.byKey(const Key('server_config_embedding_warning')),
-          findsNothing,
-        );
+        expect(find.text('向量启用'), findsOneWidget);
+        expect(find.text('控制是否支持向量模型服务'), findsOneWidget);
         expect(
           find.byKey(const Key('server_config_embedding_pooling')),
           findsNothing,
@@ -307,7 +301,10 @@ void main() {
         await tester.pumpAndSettle();
         expect(configProvider.embeddingMode, isTrue);
         expect(await kvStorage.getBool(ServerPrefsKeys.embeddingMode), isTrue);
-        expect(find.text('启用向量模式后，本地服务器只能生成向量，无法进行聊天。'), findsOneWidget);
+        expect(
+          find.byKey(const Key('server_config_embedding_pooling')),
+          findsOneWidget,
+        );
 
         await _selectServerDropdown<EmbeddingPooling>(
           tester,
@@ -348,10 +345,6 @@ void main() {
         await tester.tap(modeSwitch);
         await tester.pumpAndSettle();
         expect(configProvider.embeddingMode, isFalse);
-        expect(
-          find.byKey(const Key('server_config_embedding_warning')),
-          findsNothing,
-        );
         expect(
           find.byKey(const Key('server_config_embedding_pooling')),
           findsNothing,

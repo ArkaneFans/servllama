@@ -8,17 +8,20 @@ restart a running server.
 
 ## Embeddings
 
-- Embedding mode defaults to off. Enabling it adds `--embeddings`, for dedicated
-  GGUF embedding models and the `/v1/embeddings` endpoint.
+- **Enable embeddings** defaults to off. Enabling it adds `--embeddings` to
+  support embedding requests, including `/v1/embeddings`. Dedicated GGUF
+  embedding models are recommended for semantic retrieval.
 - Pooling defaults to **model default**: omit `--pooling` so llama.cpp uses model
   metadata. The explicit choices are `last`, `mean` and `cls`. Pooling is only
-  shown/applied in embedding mode; disabling the mode preserves the selection.
+  shown/applied when embeddings are enabled; disabling the toggle preserves the
+  selection.
 - `none` is not compatible with `/v1/embeddings`, and `rank` is for reranking, so
   neither is offered. If model metadata does not define compatible pooling,
   select the pooling required by that model.
-- The config page explains that embedding mode cannot serve chat. Model
-  selection/loading, chat readiness and runtime lifecycle retain their existing
-  behavior; there is no additional purpose state or chat gate.
+- The toggle controls embedding service support. Actual chat and embedding
+  capabilities depend on the model and pooling configuration, so the page does
+  not claim that enabling it prevents chat. Model selection/loading, chat
+  readiness and runtime lifecycle retain their existing behavior.
 
 ## KV cache
 
@@ -35,7 +38,7 @@ while Off rejects it. Native model/backend checks remain llama.cpp's responsibil
 
 All new controls are llama.cpp-only. Existing installations use the defaults
 when preferences are absent or contain unknown enum values. Reset restores
-embedding mode off, model-default pooling and `f16` for both caches.
+embeddings off, model-default pooling and `f16` for both caches.
 
 ## Verification
 

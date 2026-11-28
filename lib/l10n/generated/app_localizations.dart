@@ -1013,20 +1013,14 @@ abstract class AppLocalizations {
   /// No description provided for @serverConfigEmbeddingMode.
   ///
   /// In en, this message translates to:
-  /// **'Embedding mode'**
+  /// **'Enable embeddings'**
   String get serverConfigEmbeddingMode;
 
   /// No description provided for @serverConfigEmbeddingModeDescription.
   ///
   /// In en, this message translates to:
-  /// **'For dedicated embedding models. Takes effect the next time the server starts.'**
+  /// **'Controls support for embedding model serving'**
   String get serverConfigEmbeddingModeDescription;
-
-  /// No description provided for @serverConfigEmbeddingModeWarning.
-  ///
-  /// In en, this message translates to:
-  /// **'In embedding mode, the local server can only generate embeddings and cannot be used for chat.'**
-  String get serverConfigEmbeddingModeWarning;
 
   /// No description provided for @serverConfigEmbeddingPooling.
   ///

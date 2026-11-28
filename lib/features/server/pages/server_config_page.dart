@@ -192,31 +192,15 @@ class _ServerConfigViewState extends State<_ServerConfigView> {
                               title: l10n.serverConfigSectionInference,
                               child: SettingsTileList(
                                 children: [
-                                  Column(
-                                    children: [
-                                      SwitchSettingTile(
-                                        key: const Key(
-                                          'server_config_embedding_mode',
-                                        ),
-                                        title: l10n.serverConfigEmbeddingMode,
-                                        subtitle: l10n
-                                            .serverConfigEmbeddingModeDescription,
-                                        value: provider.embeddingMode,
-                                        onChanged: provider.updateEmbeddingMode,
-                                      ),
-                                      if (provider.embeddingMode) ...[
-                                        const SizedBox(height: 10),
-                                        NoticeBanner(
-                                          key: const Key(
-                                            'server_config_embedding_warning',
-                                          ),
-                                          tone: StatusTone.warning,
-                                          icon: Icons.info_outline_rounded,
-                                          message: l10n
-                                              .serverConfigEmbeddingModeWarning,
-                                        ),
-                                      ],
-                                    ],
+                                  SwitchSettingTile(
+                                    key: const Key(
+                                      'server_config_embedding_mode',
+                                    ),
+                                    title: l10n.serverConfigEmbeddingMode,
+                                    subtitle: l10n
+                                        .serverConfigEmbeddingModeDescription,
+                                    value: provider.embeddingMode,
+                                    onChanged: provider.updateEmbeddingMode,
                                   ),
                                   if (provider.embeddingMode)
                                     _ServerDropdownSetting<EmbeddingPooling>(
