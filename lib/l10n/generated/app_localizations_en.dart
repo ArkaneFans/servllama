@@ -493,6 +493,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverConfigSectionInference => 'Inference';
 
   @override
+  String get serverConfigEmbeddingMode => 'Enable embeddings';
+
+  @override
+  String get serverConfigEmbeddingModeDescription =>
+      'Controls support for embedding model serving';
+
+  @override
+  String get serverConfigEmbeddingPooling => 'Embedding pooling';
+
+  @override
+  String get serverConfigEmbeddingPoolingDescription =>
+      'Use the model default, or select last, mean or cls as required by the model.';
+
+  @override
+  String get serverConfigEmbeddingPoolingAuto => 'Model default';
+
+  @override
   String get serverConfigContextSize => 'Context size';
 
   @override
@@ -541,11 +558,61 @@ class AppLocalizationsEn extends AppLocalizations {
       'Reduces memory usage and inference time for some models';
 
   @override
+  String get serverConfigCacheTypeK => 'K cache type';
+
+  @override
+  String get serverConfigCacheTypeKDescription =>
+      'Default: f16. Quantized types can reduce memory usage.';
+
+  @override
+  String get serverConfigCacheTypeV => 'V cache type';
+
+  @override
+  String get serverConfigCacheTypeVDescription =>
+      'Default: f16. Quantized types require Flash Attention set to Auto or Enable, with model and backend support.';
+
+  @override
   String get serverConfigUseMmap => 'Use mmap';
 
   @override
   String get serverConfigUseMmapSubtitle =>
       'Improves model loading performance';
+
+  @override
+  String get serverConfigCustomArgs => 'Custom startup arguments';
+
+  @override
+  String get serverConfigCustomArgsDescription =>
+      'Append or override arguments generated from page settings, except model and network options. Separate arguments with spaces or newlines and quote values containing spaces. Incorrect arguments may cause server problems. For details, see:';
+
+  @override
+  String get serverConfigCustomArgsDocs =>
+      'llama.cpp server parameter documentation';
+
+  @override
+  String get serverConfigCustomArgsDocsOpenFailed =>
+      'Could not open the parameter documentation. Please try again.';
+
+  @override
+  String get serverConfigCustomArgsHint =>
+      '--threads-batch 4\n--ubatch-size 128\n--no-context-shift';
+
+  @override
+  String get serverConfigCustomArgsUnclosedQuote =>
+      'Close the single or double quote.';
+
+  @override
+  String get serverConfigCustomArgsTrailingEscape =>
+      'Add a character after the trailing backslash, or remove it.';
+
+  @override
+  String get serverConfigCustomArgsNullCharacter =>
+      'Startup arguments cannot contain a null character.';
+
+  @override
+  String serverConfigCustomArgsProtectedArgument(String argument) {
+    return '$argument is managed by the app. Change connection or model settings through the existing controls.';
+  }
 
   @override
   String get llamaCppBackendTitle => 'Acceleration backend';
@@ -628,6 +695,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serverConfigLogLevelDebug => 'Debug';
+
+  @override
+  String get serverConfigSectionStartup => 'Startup arguments';
 
   @override
   String get serverConfigSectionReset => 'Reset';
@@ -906,6 +976,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get runtimeErrorServerStartFailed =>
       'The service failed to start. Check the logs.';
+
+  @override
+  String get runtimeErrorInvalidServerArguments =>
+      'Custom startup arguments are invalid. Check the input in server configuration.';
 
   @override
   String get runtimeErrorServerStopFailed => 'The service failed to stop.';

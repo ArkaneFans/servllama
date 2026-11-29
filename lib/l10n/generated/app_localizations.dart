@@ -1010,6 +1010,36 @@ abstract class AppLocalizations {
   /// **'Inference'**
   String get serverConfigSectionInference;
 
+  /// No description provided for @serverConfigEmbeddingMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable embeddings'**
+  String get serverConfigEmbeddingMode;
+
+  /// No description provided for @serverConfigEmbeddingModeDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Controls support for embedding model serving'**
+  String get serverConfigEmbeddingModeDescription;
+
+  /// No description provided for @serverConfigEmbeddingPooling.
+  ///
+  /// In en, this message translates to:
+  /// **'Embedding pooling'**
+  String get serverConfigEmbeddingPooling;
+
+  /// No description provided for @serverConfigEmbeddingPoolingDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the model default, or select last, mean or cls as required by the model.'**
+  String get serverConfigEmbeddingPoolingDescription;
+
+  /// No description provided for @serverConfigEmbeddingPoolingAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Model default'**
+  String get serverConfigEmbeddingPoolingAuto;
+
   /// No description provided for @serverConfigContextSize.
   ///
   /// In en, this message translates to:
@@ -1094,6 +1124,30 @@ abstract class AppLocalizations {
   /// **'Reduces memory usage and inference time for some models'**
   String get serverConfigFlashAttentionDescription;
 
+  /// No description provided for @serverConfigCacheTypeK.
+  ///
+  /// In en, this message translates to:
+  /// **'K cache type'**
+  String get serverConfigCacheTypeK;
+
+  /// No description provided for @serverConfigCacheTypeKDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Default: f16. Quantized types can reduce memory usage.'**
+  String get serverConfigCacheTypeKDescription;
+
+  /// No description provided for @serverConfigCacheTypeV.
+  ///
+  /// In en, this message translates to:
+  /// **'V cache type'**
+  String get serverConfigCacheTypeV;
+
+  /// No description provided for @serverConfigCacheTypeVDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Default: f16. Quantized types require Flash Attention set to Auto or Enable, with model and backend support.'**
+  String get serverConfigCacheTypeVDescription;
+
   /// No description provided for @serverConfigUseMmap.
   ///
   /// In en, this message translates to:
@@ -1105,6 +1159,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Improves model loading performance'**
   String get serverConfigUseMmapSubtitle;
+
+  /// No description provided for @serverConfigCustomArgs.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom startup arguments'**
+  String get serverConfigCustomArgs;
+
+  /// No description provided for @serverConfigCustomArgsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Append or override arguments generated from page settings, except model and network options. Separate arguments with spaces or newlines and quote values containing spaces. Incorrect arguments may cause server problems. For details, see:'**
+  String get serverConfigCustomArgsDescription;
+
+  /// No description provided for @serverConfigCustomArgsDocs.
+  ///
+  /// In en, this message translates to:
+  /// **'llama.cpp server parameter documentation'**
+  String get serverConfigCustomArgsDocs;
+
+  /// No description provided for @serverConfigCustomArgsDocsOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the parameter documentation. Please try again.'**
+  String get serverConfigCustomArgsDocsOpenFailed;
+
+  /// No description provided for @serverConfigCustomArgsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'--threads-batch 4\n--ubatch-size 128\n--no-context-shift'**
+  String get serverConfigCustomArgsHint;
+
+  /// No description provided for @serverConfigCustomArgsUnclosedQuote.
+  ///
+  /// In en, this message translates to:
+  /// **'Close the single or double quote.'**
+  String get serverConfigCustomArgsUnclosedQuote;
+
+  /// No description provided for @serverConfigCustomArgsTrailingEscape.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a character after the trailing backslash, or remove it.'**
+  String get serverConfigCustomArgsTrailingEscape;
+
+  /// No description provided for @serverConfigCustomArgsNullCharacter.
+  ///
+  /// In en, this message translates to:
+  /// **'Startup arguments cannot contain a null character.'**
+  String get serverConfigCustomArgsNullCharacter;
+
+  /// No description provided for @serverConfigCustomArgsProtectedArgument.
+  ///
+  /// In en, this message translates to:
+  /// **'{argument} is managed by the app. Change connection or model settings through the existing controls.'**
+  String serverConfigCustomArgsProtectedArgument(String argument);
 
   /// No description provided for @llamaCppBackendTitle.
   ///
@@ -1249,6 +1357,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Debug'**
   String get serverConfigLogLevelDebug;
+
+  /// No description provided for @serverConfigSectionStartup.
+  ///
+  /// In en, this message translates to:
+  /// **'Startup arguments'**
+  String get serverConfigSectionStartup;
 
   /// No description provided for @serverConfigSectionReset.
   ///
@@ -1702,6 +1816,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The service failed to start. Check the logs.'**
   String get runtimeErrorServerStartFailed;
+
+  /// No description provided for @runtimeErrorInvalidServerArguments.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom startup arguments are invalid. Check the input in server configuration.'**
+  String get runtimeErrorInvalidServerArguments;
 
   /// No description provided for @runtimeErrorServerStopFailed.
   ///

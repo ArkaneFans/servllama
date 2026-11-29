@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:servllama/core/models/llama_cpp_backend.dart';
 import 'package:servllama/core/models/server_launch_settings.dart';
+import 'package:servllama/core/services/server_custom_args_parser.dart';
 import 'package:servllama/core/services/server_launch_args_builder.dart';
 
 void main() {
@@ -37,6 +38,10 @@ void main() {
           '${ServerLaunchSettings.defaultImageMaxTokens}',
           '--flash-attn',
           'off',
+          '--cache-type-k',
+          'f16',
+          '--cache-type-v',
+          'f16',
           '--log-verbosity',
           '3',
           '--device',
@@ -88,6 +93,10 @@ void main() {
           '2048',
           '--flash-attn',
           'on',
+          '--cache-type-k',
+          'f16',
+          '--cache-type-v',
+          'f16',
           '--mmproj',
           '/app/models/qwen/mmproj.gguf',
           '--no-mmap',
@@ -129,6 +138,10 @@ void main() {
             '${ServerLaunchSettings.defaultImageMaxTokens}',
             '--flash-attn',
             'off',
+            '--cache-type-k',
+            'f16',
+            '--cache-type-v',
+            'f16',
             '--log-disable',
             '--device',
             'none',
@@ -136,6 +149,87 @@ void main() {
         );
       },
     );
+
+    test('embedding mode leaves model-default pooling unspecified', () {
+      final args = builder.build(
+        const ServerLaunchSettings(embeddingMode: true),
+        modelPath: modelPath,
+        modelAlias: modelAlias,
+      );
+      expect(args, contains('--embeddings'));
+      expect(args, isNot(contains('--pooling')));
+    });
+
+    for (final pooling in [
+      EmbeddingPooling.last,
+      EmbeddingPooling.mean,
+      EmbeddingPooling.cls,
+    ]) {
+      test('embedding mode applies ${pooling.name} pooling', () {
+        final args = builder.build(
+          ServerLaunchSettings(embeddingMode: true, embeddingPooling: pooling),
+          modelPath: modelPath,
+          modelAlias: modelAlias,
+        );
+        expect(
+          args,
+          containsAllInOrder(['--embeddings', '--pooling', pooling.name]),
+        );
+      });
+    }
+
+    test('chat mode ignores the retained embedding pooling preference', () {
+      final args = builder.build(
+        const ServerLaunchSettings(embeddingPooling: EmbeddingPooling.last),
+        modelPath: modelPath,
+        modelAlias: modelAlias,
+      );
+      expect(args, isNot(contains('--embeddings')));
+      expect(args, isNot(contains('--pooling')));
+    });
+
+    test('K and V types are independent and do not change Flash Attention', () {
+      final args = builder.build(
+        const ServerLaunchSettings(
+          cacheTypeK: KvCacheType.q8_0,
+          cacheTypeV: KvCacheType.q4_0,
+        ),
+        modelPath: modelPath,
+        modelAlias: modelAlias,
+      );
+      expect(
+        args,
+        containsAllInOrder([
+          '--flash-attn',
+          'off',
+          '--cache-type-k',
+          'q8_0',
+          '--cache-type-v',
+          'q4_0',
+        ]),
+      );
+    });
+
+    test('uses the native iq4_nl name for the IQ4 cache type', () {
+      final args = builder.build(
+        const ServerLaunchSettings(
+          cacheTypeK: KvCacheType.iq4Nl,
+          cacheTypeV: KvCacheType.iq4Nl,
+        ),
+        modelPath: modelPath,
+        modelAlias: modelAlias,
+      );
+      expect(
+        args,
+        containsAllInOrder([
+          '--cache-type-k',
+          'iq4_nl',
+          '--cache-type-v',
+          'iq4_nl',
+        ]),
+      );
+    });
+
     test('offloads to OpenCL and Hexagon with gpu layers', () {
       expect(
         builder.build(
@@ -155,6 +249,43 @@ void main() {
           offloadBackend: LlamaCppBackend.hexagon,
         ),
         containsAllInOrder(<String>['--device', 'HTP0', '-ngl', '24']),
+      );
+    });
+
+    test('appends custom options after all page and backend settings', () {
+      final defaults = builder.build(
+        const ServerLaunchSettings(),
+        modelPath: modelPath,
+        modelAlias: modelAlias,
+      );
+      final args = builder.build(
+        const ServerLaunchSettings(
+          customArgs:
+              '--ctx-size 8192\n--cache-type-k q8_0\n'
+              '--chat-template-file "/templates/my template.jinja"',
+        ),
+        modelPath: modelPath,
+        modelAlias: modelAlias,
+      );
+      expect(args.take(defaults.length), defaults);
+      expect(args.skip(defaults.length), [
+        '--ctx-size',
+        '8192',
+        '--cache-type-k',
+        'q8_0',
+        '--chat-template-file',
+        '/templates/my template.jinja',
+      ]);
+    });
+
+    test('blocks invalid saved custom arguments at the startup boundary', () {
+      expect(
+        () => builder.build(
+          const ServerLaunchSettings(customArgs: '--port 9001'),
+          modelPath: modelPath,
+          modelAlias: modelAlias,
+        ),
+        throwsA(isA<ServerCustomArgsException>()),
       );
     });
   });

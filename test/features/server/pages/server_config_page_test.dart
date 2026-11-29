@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:servllama/core/models/inference_engine.dart';
@@ -20,6 +21,7 @@ import 'package:servllama/core/services/server_launch_settings_loader.dart';
 import 'package:servllama/core/storage/kv_storage.dart';
 import 'package:servllama/core/storage/server_prefs_keys.dart';
 import 'package:servllama/features/server/pages/server_config_page.dart';
+import 'package:servllama/shared/widgets/settings_section.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -100,6 +102,11 @@ void main() {
     testWidgets('shows MNN backends without llama inference controls', (
       tester,
     ) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        ServerPrefsKeys.embeddingMode: true,
+        ServerPrefsKeys.cacheTypeK: 'q8_0',
+        ServerPrefsKeys.customArgs: '--port 9001',
+      });
       final kvStorage = KvStorage();
       final backendService = FakeMnnBackendService();
       addTearDown(backendService.dispose);
@@ -162,6 +169,20 @@ void main() {
       expect(find.text('推理后端'), findsNothing);
       expect(find.text('推理参数'), findsNothing);
       expect(find.text('上下文长度'), findsNothing);
+      expect(configProvider.embeddingMode, isTrue);
+      expect(
+        find.byKey(const Key('server_config_embedding_mode')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('server_config_embedding_pooling')),
+        findsNothing,
+      );
+      expect(find.byKey(const Key('server_config_cache_type_k')), findsNothing);
+      expect(find.byKey(const Key('server_config_cache_type_v')), findsNothing);
+      expect(configProvider.customArgs, '--port 9001');
+      expect(find.byKey(const Key('server_config_custom_args')), findsNothing);
+      expect(find.text('启动参数'), findsNothing);
     });
 
     testWidgets('saves port changes immediately to server configuration', (
@@ -221,11 +242,350 @@ void main() {
       expect(serverProvider.displayAddress, '127.0.0.1:9001');
     });
 
+    testWidgets(
+      'saves embedding and cache choices without starting the server',
+      (tester) async {
+        final kvStorage = KvStorage();
+        final configProvider = ServerConfigProvider(
+          kvStorage: kvStorage,
+          llamaCppDeviceProbeService: LlamaCppDeviceProbeService(
+            resultOverride: () => LlamaCppDeviceProbeResult.cpuOnly,
+          ),
+        );
+        final serverService = _FakeLlamaServerService();
+        final serverProvider = EngineRuntimeProvider(
+          kvStorage: KvStorage(),
+          llamaCppAdapter: LlamaCppEngineAdapter(
+            serverService: serverService,
+            settingsLoader: _FixedServerLaunchSettingsLoader(
+              const ServerLaunchSettings(),
+            ),
+            modelRepository: _FixedModelStoragePaths('C:\\app\\models'),
+          ),
+          mnnAdapter: StubEngineAdapter(),
+          settingsLoader: _FixedServerLaunchSettingsLoader(
+            const ServerLaunchSettings(),
+          ),
+        );
+        addTearDown(() {
+          configProvider.dispose();
+          serverProvider.dispose();
+          serverService.dispose();
+        });
+        tester.view.physicalSize = const Size(420, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.runAsync(serverProvider.ensureRestored);
+        await tester.pumpWidget(
+          _TestApp(
+            serverProvider: serverProvider,
+            child: ServerConfigPage(provider: configProvider),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final modeTile = find.byKey(const Key('server_config_embedding_mode'));
+        await tester.scrollUntilVisible(
+          modeTile,
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('向量启用'), findsOneWidget);
+        expect(find.text('控制是否支持向量模型服务'), findsOneWidget);
+        expect(
+          tester.getTopLeft(find.text('使用 mmap 内存映射')).dy,
+          lessThan(tester.getTopLeft(modeTile).dy),
+        );
+        expect(
+          tester
+              .widget<SettingsSection>(
+                find.ancestor(
+                  of: modeTile,
+                  matching: find.byType(SettingsSection),
+                ),
+              )
+              .title,
+          '高级',
+        );
+        expect(
+          find.byKey(const Key('server_config_embedding_pooling')),
+          findsNothing,
+        );
+
+        final modeSwitch = find.descendant(
+          of: modeTile,
+          matching: find.byType(Switch),
+        );
+        await tester.tap(modeSwitch);
+        await tester.pumpAndSettle();
+        expect(configProvider.embeddingMode, isTrue);
+        expect(await kvStorage.getBool(ServerPrefsKeys.embeddingMode), isTrue);
+        expect(
+          find.byKey(const Key('server_config_embedding_pooling')),
+          findsOneWidget,
+        );
+
+        await _selectServerDropdown<EmbeddingPooling>(
+          tester,
+          'server_config_embedding_pooling',
+          'last',
+        );
+        expect(configProvider.embeddingPooling, EmbeddingPooling.last);
+        expect(
+          tester
+              .getTopLeft(
+                find.byKey(const Key('server_config_embedding_pooling')),
+              )
+              .dy,
+          greaterThan(tester.getBottomLeft(modeTile).dy),
+        );
+        expect(
+          await kvStorage.getString(ServerPrefsKeys.embeddingPooling),
+          'last',
+        );
+
+        await _selectServerDropdown<KvCacheType>(
+          tester,
+          'server_config_cache_type_k',
+          'q8_0',
+        );
+        await _selectServerDropdown<KvCacheType>(
+          tester,
+          'server_config_cache_type_v',
+          'q4_0',
+        );
+        expect(configProvider.cacheTypeK, KvCacheType.q8_0);
+        expect(configProvider.cacheTypeV, KvCacheType.q4_0);
+        expect(await kvStorage.getString(ServerPrefsKeys.cacheTypeK), 'q8_0');
+        expect(await kvStorage.getString(ServerPrefsKeys.cacheTypeV), 'q4_0');
+        expect(
+          configProvider.flashAttentionMode,
+          ServerLaunchSettings.defaultFlashAttentionMode,
+        );
+
+        await tester.scrollUntilVisible(
+          modeSwitch,
+          -300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(modeSwitch);
+        await tester.pumpAndSettle();
+        expect(configProvider.embeddingMode, isFalse);
+        expect(
+          find.byKey(const Key('server_config_embedding_pooling')),
+          findsNothing,
+        );
+        await tester.tap(modeSwitch);
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<DropdownButtonFormField<EmbeddingPooling>>(
+                _serverDropdown<EmbeddingPooling>(
+                  'server_config_embedding_pooling',
+                ),
+              )
+              .initialValue,
+          EmbeddingPooling.last,
+        );
+
+        await configProvider.resetToDefaults();
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('server_config_embedding_pooling')),
+          findsNothing,
+        );
+        for (final key in [
+          'server_config_cache_type_k',
+          'server_config_cache_type_v',
+        ]) {
+          final dropdown = _serverDropdown<KvCacheType>(key);
+          await tester.scrollUntilVisible(
+            dropdown,
+            300,
+            scrollable: find.byType(Scrollable).first,
+          );
+          expect(
+            tester
+                .widget<DropdownButtonFormField<KvCacheType>>(dropdown)
+                .initialValue,
+            KvCacheType.f16,
+          );
+        }
+        expect(serverService.startCalls, 0);
+        expect(serverProvider.activeEngine, InferenceEngine.llamaCpp);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'restores, saves and validates custom arguments without starting the server',
+      (tester) async {
+        final launches = <MethodCall>[];
+        const channel = MethodChannel('plugins.flutter.io/url_launcher');
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          (call) async {
+            launches.add(call);
+            return true;
+          },
+        );
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            channel,
+            null,
+          ),
+        );
+        const savedArgs = '  --threads-batch 6\n--ubatch-size 128  ';
+        SharedPreferences.setMockInitialValues({
+          ServerPrefsKeys.customArgs: savedArgs,
+        });
+        final storage = KvStorage();
+        final configProvider = ServerConfigProvider(
+          kvStorage: storage,
+          llamaCppDeviceProbeService: LlamaCppDeviceProbeService(
+            resultOverride: () => LlamaCppDeviceProbeResult.cpuOnly,
+          ),
+        );
+        final serverService = _FakeLlamaServerService();
+        final serverProvider = EngineRuntimeProvider(
+          kvStorage: KvStorage(),
+          llamaCppAdapter: LlamaCppEngineAdapter(
+            serverService: serverService,
+            settingsLoader: _FixedServerLaunchSettingsLoader(
+              const ServerLaunchSettings(),
+            ),
+            modelRepository: _FixedModelStoragePaths('C:\\app\\models'),
+          ),
+          mnnAdapter: StubEngineAdapter(),
+          settingsLoader: _FixedServerLaunchSettingsLoader(
+            const ServerLaunchSettings(),
+          ),
+        );
+        addTearDown(() {
+          configProvider.dispose();
+          serverProvider.dispose();
+          serverService.dispose();
+        });
+        tester.view.physicalSize = const Size(420, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.runAsync(serverProvider.ensureRestored);
+        await tester.pumpWidget(
+          _TestApp(
+            serverProvider: serverProvider,
+            child: ServerConfigPage(provider: configProvider),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final setting = find.byKey(const Key('server_config_custom_args'));
+        await tester.scrollUntilVisible(
+          setting,
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        final field = find.descendant(
+          of: setting,
+          matching: find.byType(TextField),
+        );
+        final input = tester.widget<TextField>(field);
+        expect(find.text('自定义启动参数'), findsOneWidget);
+        expect(
+          tester
+              .widget<SettingsSection>(
+                find.ancestor(
+                  of: setting,
+                  matching: find.byType(SettingsSection),
+                ),
+              )
+              .title,
+          '启动参数',
+        );
+        expect(
+          tester.getTopLeft(find.text('日志')).dy,
+          lessThan(tester.getTopLeft(find.text('启动参数')).dy),
+        );
+        expect(
+          find.text(
+            '可以追加或覆盖页面自动生成的配置参数（模型和网络相关的除外），使用空格或换行分隔，含空格的值请加引号。注意，错误的参数可能导致服务异常，具体参数详见：',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('llama.cpp 服务器参数文档'), findsOneWidget);
+        final docsLink = find.byKey(
+          const Key('server_config_custom_args_docs'),
+        );
+        await tester.ensureVisible(docsLink);
+        await tester.tap(docsLink);
+        await tester.pumpAndSettle();
+        expect(
+          launches.single.arguments['url'],
+          'https://github.com/ggml-org/llama.cpp/tree/master/tools/server',
+        );
+        await tester.ensureVisible(field);
+        await tester.pumpAndSettle();
+        expect(input.controller?.text, savedArgs);
+        expect(input.minLines, 3);
+        expect(input.maxLines, 6);
+        expect(input.autocorrect, isFalse);
+        expect(input.smartQuotesType, SmartQuotesType.disabled);
+        expect(input.smartDashesType, SmartDashesType.disabled);
+
+        const updated =
+            '--ctx-size 16384\n--chat-template-file "/templates/my template.jinja"';
+        await tester.enterText(field, updated);
+        await tester.pumpAndSettle();
+        expect(configProvider.customArgs, updated);
+        expect(await storage.getString(ServerPrefsKeys.customArgs), updated);
+        expect(tester.widget<TextField>(field).decoration?.errorText, isNull);
+
+        await tester.enterText(field, '--value "unfinished');
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<TextField>(field).decoration?.errorText,
+          '请补全未闭合的单引号或双引号。',
+        );
+        expect(
+          await storage.getString(ServerPrefsKeys.customArgs),
+          '--value "unfinished',
+        );
+
+        await tester.enterText(field, '--port 9001');
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<TextField>(field).decoration?.errorText,
+          contains('--port 由应用管理'),
+        );
+        expect(configProvider.port, 8080);
+        expect(serverProvider.displayAddress, '127.0.0.1:8080');
+
+        await tester.enterText(field, '--some-future-option 7');
+        await tester.pumpAndSettle();
+        expect(tester.widget<TextField>(field).decoration?.errorText, isNull);
+        await configProvider.resetToDefaults();
+        await tester.pumpAndSettle();
+        expect(tester.widget<TextField>(field).controller?.text, isEmpty);
+        expect(await storage.getString(ServerPrefsKeys.customArgs), isEmpty);
+        expect(serverService.startCalls, 0);
+        expect(serverProvider.activeModelId, isNull);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
     testWidgets('restores defaults only after confirmation', (tester) async {
       SharedPreferences.setMockInitialValues(<String, Object>{
         ServerPrefsKeys.listenMode: ServerListenMode.allInterfaces.name,
         ServerPrefsKeys.port: 9000,
         ServerPrefsKeys.apiKey: 'secret',
+        ServerPrefsKeys.embeddingMode: true,
+        ServerPrefsKeys.embeddingPooling: 'last',
+        ServerPrefsKeys.cacheTypeK: 'q8_0',
+        ServerPrefsKeys.cacheTypeV: 'q4_0',
+        ServerPrefsKeys.customArgs: '--threads-batch 6',
       });
 
       final kvStorage = KvStorage();
@@ -290,6 +650,9 @@ void main() {
       expect(configProvider.listenMode, ServerListenMode.allInterfaces);
       expect(configProvider.port, 9000);
       expect(await kvStorage.getInt(ServerPrefsKeys.port), 9000);
+      expect(configProvider.embeddingMode, isTrue);
+      expect(configProvider.cacheTypeK, KvCacheType.q8_0);
+      expect(configProvider.customArgs, '--threads-batch 6');
 
       await tester.ensureVisible(restoreDefaultTile);
       await tester.tap(restoreDefaultTile);
@@ -300,6 +663,11 @@ void main() {
       expect(configProvider.listenMode, ServerListenMode.localhost);
       expect(configProvider.port, ServerLaunchSettings.defaultPort);
       expect(configProvider.apiKey, isEmpty);
+      expect(configProvider.embeddingMode, isFalse);
+      expect(configProvider.embeddingPooling, EmbeddingPooling.auto);
+      expect(configProvider.cacheTypeK, KvCacheType.f16);
+      expect(configProvider.cacheTypeV, KvCacheType.f16);
+      expect(configProvider.customArgs, isEmpty);
       expect(configProvider.cpuThreads, ServerLaunchSettings.defaultCpuThreads);
       expect(
         configProvider.parallelSlots,
@@ -314,6 +682,14 @@ void main() {
         ServerLaunchSettings.defaultPort,
       );
       expect(await kvStorage.getString(ServerPrefsKeys.apiKey), isEmpty);
+      expect(await kvStorage.getBool(ServerPrefsKeys.embeddingMode), isFalse);
+      expect(
+        await kvStorage.getString(ServerPrefsKeys.embeddingPooling),
+        'auto',
+      );
+      expect(await kvStorage.getString(ServerPrefsKeys.cacheTypeK), 'f16');
+      expect(await kvStorage.getString(ServerPrefsKeys.cacheTypeV), 'f16');
+      expect(await kvStorage.getString(ServerPrefsKeys.customArgs), isEmpty);
       expect(
         await kvStorage.getInt(ServerPrefsKeys.cpuThreads),
         ServerLaunchSettings.defaultCpuThreads,
@@ -325,6 +701,29 @@ void main() {
       expect(serverProvider.displayAddress, '127.0.0.1:8080');
     });
   });
+}
+
+Finder _serverDropdown<T>(String key) => find.descendant(
+  of: find.byKey(Key(key)),
+  matching: find.byType(DropdownButtonFormField<T>),
+);
+
+Future<void> _selectServerDropdown<T>(
+  WidgetTester tester,
+  String key,
+  String option,
+) async {
+  final dropdown = _serverDropdown<T>(key);
+  await tester.scrollUntilVisible(
+    dropdown,
+    300,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(dropdown);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(option).last);
+  await tester.pumpAndSettle();
 }
 
 class _TestApp extends StatelessWidget {
@@ -368,6 +767,7 @@ class _CompleterServerLaunchSettingsLoader extends ServerLaunchSettingsLoader {
 }
 
 class _FakeLlamaServerService implements LlamaServerService {
+  int startCalls = 0;
   final StreamController<bool> _runningStateController =
       StreamController<bool>.broadcast();
 
@@ -392,7 +792,10 @@ class _FakeLlamaServerService implements LlamaServerService {
   void initForegroundTask() {}
 
   @override
-  Future<bool> startServer({List<String>? args}) async => true;
+  Future<bool> startServer({List<String>? args}) async {
+    startCalls++;
+    return true;
+  }
 
   @override
   Future<bool> stopServer() async => true;

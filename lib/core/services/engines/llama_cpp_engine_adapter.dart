@@ -9,6 +9,7 @@ import 'package:servllama/core/services/engines/inference_engine_adapter.dart';
 import 'package:servllama/core/services/llama_cpp_device_probe_service.dart';
 import 'package:servllama/core/services/llama_server_control_client.dart';
 import 'package:servllama/core/services/llama_server_service.dart';
+import 'package:servllama/core/services/server_custom_args_parser.dart';
 import 'package:servllama/core/services/server_launch_args_builder.dart';
 import 'package:servllama/core/services/server_launch_settings_loader.dart';
 
@@ -77,17 +78,24 @@ class LlamaCppEngineAdapter implements InferenceEngineAdapter {
         ),
       );
 
-      onPhase(RuntimePhase.startingServer);
-      final started = await _serverService.startServer(
-        args: _launchArgsBuilder.build(
+      final List<String> launchArgs;
+      try {
+        launchArgs = _launchArgsBuilder.build(
           settings,
           modelPath: model.storedFilePath,
           modelAlias: model.modelName,
           mmprojPath: model.activeMmprojFilePath,
           offloadBackend: offloadBackend,
           offloadDeviceName: probe.deviceNameFor(offloadBackend),
-        ),
-      );
+        );
+      } on ServerCustomArgsException catch (error) {
+        throw EngineAdapterException(
+          EngineRuntimeErrorKind.invalidServerArguments,
+          detail: error.reason.name,
+        );
+      }
+      onPhase(RuntimePhase.startingServer);
+      final started = await _serverService.startServer(args: launchArgs);
       _throwIfCancelled();
       if (!started) {
         throw const EngineAdapterException(

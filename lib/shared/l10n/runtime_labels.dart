@@ -1,4 +1,5 @@
 import 'package:servllama/core/models/engine_runtime_state.dart';
+import 'package:servllama/core/services/server_custom_args_parser.dart';
 import 'package:servllama/features/downloads/models/download_task_view.dart';
 import 'package:servllama/features/downloads/services/device_capability_service.dart';
 import 'package:servllama/features/downloads/services/model_catalog_service.dart';
@@ -54,6 +55,8 @@ class RuntimeLabels {
         return l10n.runtimeErrorModelLoadFailed;
       case EngineRuntimeErrorKind.serverStartFailed:
         return l10n.runtimeErrorServerStartFailed;
+      case EngineRuntimeErrorKind.invalidServerArguments:
+        return l10n.runtimeErrorInvalidServerArguments;
       case EngineRuntimeErrorKind.serverStopFailed:
         return l10n.runtimeErrorServerStopFailed;
       case EngineRuntimeErrorKind.modelRequired:
@@ -68,6 +71,20 @@ class RuntimeLabels {
         return l10n.runtimeErrorUnknown(error.detail ?? '');
     }
   }
+
+  static String serverCustomArgsError(
+    AppLocalizations l10n,
+    ServerCustomArgsException error,
+  ) => switch (error.reason) {
+    ServerCustomArgsError.unclosedQuote =>
+      l10n.serverConfigCustomArgsUnclosedQuote,
+    ServerCustomArgsError.trailingEscape =>
+      l10n.serverConfigCustomArgsTrailingEscape,
+    ServerCustomArgsError.nullCharacter =>
+      l10n.serverConfigCustomArgsNullCharacter,
+    ServerCustomArgsError.protectedArgument =>
+      l10n.serverConfigCustomArgsProtectedArgument(error.argument!),
+  };
 
   static String uptime(AppLocalizations l10n, Duration duration) {
     if (duration.inHours >= 1) {

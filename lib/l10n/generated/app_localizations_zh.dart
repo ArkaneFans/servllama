@@ -481,6 +481,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get serverConfigSectionInference => '推理参数';
 
   @override
+  String get serverConfigEmbeddingMode => '向量启用';
+
+  @override
+  String get serverConfigEmbeddingModeDescription => '控制是否支持向量模型服务';
+
+  @override
+  String get serverConfigEmbeddingPooling => '向量池化方式';
+
+  @override
+  String get serverConfigEmbeddingPoolingDescription =>
+      '通常使用模型默认，或按模型要求选择 last、mean、cls。';
+
+  @override
+  String get serverConfigEmbeddingPoolingAuto => '模型默认';
+
+  @override
   String get serverConfigContextSize => '上下文长度';
 
   @override
@@ -525,10 +541,54 @@ class AppLocalizationsZh extends AppLocalizations {
   String get serverConfigFlashAttentionDescription => '降低某些模型的内存使用量和推理时间';
 
   @override
+  String get serverConfigCacheTypeK => 'K 缓存类型';
+
+  @override
+  String get serverConfigCacheTypeKDescription => '默认 f16，量化类型可减少内存占用。';
+
+  @override
+  String get serverConfigCacheTypeV => 'V 缓存类型';
+
+  @override
+  String get serverConfigCacheTypeVDescription =>
+      '默认 f16。量化类型需要 Flash Attention 设为自动或启用，并由模型和后端支持。';
+
+  @override
   String get serverConfigUseMmap => '使用 mmap 内存映射';
 
   @override
   String get serverConfigUseMmapSubtitle => '提高模型的加载性能';
+
+  @override
+  String get serverConfigCustomArgs => '自定义启动参数';
+
+  @override
+  String get serverConfigCustomArgsDescription =>
+      '可以追加或覆盖页面自动生成的配置参数（模型和网络相关的除外），使用空格或换行分隔，含空格的值请加引号。注意，错误的参数可能导致服务异常，具体参数详见：';
+
+  @override
+  String get serverConfigCustomArgsDocs => 'llama.cpp 服务器参数文档';
+
+  @override
+  String get serverConfigCustomArgsDocsOpenFailed => '无法打开参数文档，请稍后重试。';
+
+  @override
+  String get serverConfigCustomArgsHint =>
+      '--threads-batch 4\n--ubatch-size 128\n--no-context-shift';
+
+  @override
+  String get serverConfigCustomArgsUnclosedQuote => '请补全未闭合的单引号或双引号。';
+
+  @override
+  String get serverConfigCustomArgsTrailingEscape => '末尾反斜杠后缺少字符，请补全或移除反斜杠。';
+
+  @override
+  String get serverConfigCustomArgsNullCharacter => '启动参数不能包含空字符。';
+
+  @override
+  String serverConfigCustomArgsProtectedArgument(String argument) {
+    return '$argument 由应用管理，请通过已有的连接配置或模型管理入口修改。';
+  }
 
   @override
   String get llamaCppBackendTitle => '加速后端';
@@ -604,6 +664,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get serverConfigLogLevelDebug => '调试';
+
+  @override
+  String get serverConfigSectionStartup => '启动参数';
 
   @override
   String get serverConfigSectionReset => '重置';
@@ -870,6 +933,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get runtimeErrorServerStartFailed => '服务启动失败，请查看日志。';
+
+  @override
+  String get runtimeErrorInvalidServerArguments => '自定义启动参数无效，请在服务器配置中检查输入。';
 
   @override
   String get runtimeErrorServerStopFailed => '服务停止失败。';

@@ -6,22 +6,32 @@ class OutlinedTextSetting extends StatefulWidget {
     super.key,
     required this.label,
     this.description,
+    this.descriptionWidget,
     this.hintText,
     required this.value,
     required this.onChanged,
     this.keyboardType,
     this.obscureText = false,
     this.inputFormatters,
-  });
+    this.minLines,
+    this.maxLines = 1,
+    this.errorText,
+    this.autocorrect = true,
+  }) : assert(description == null || descriptionWidget == null);
 
   final String label;
   final String? description;
+  final Widget? descriptionWidget;
   final String? hintText;
   final String value;
   final ValueChanged<String> onChanged;
   final TextInputType? keyboardType;
   final bool obscureText;
   final List<TextInputFormatter>? inputFormatters;
+  final int? minLines;
+  final int? maxLines;
+  final String? errorText;
+  final bool autocorrect;
 
   @override
   State<OutlinedTextSetting> createState() => _OutlinedTextSettingState();
@@ -68,14 +78,14 @@ class _OutlinedTextSettingState extends State<OutlinedTextSetting> {
             fontWeight: FontWeight.w600,
           ),
         ),
-        if (widget.description != null) ...[
+        if (widget.description != null || widget.descriptionWidget != null) ...[
           const SizedBox(height: 2),
-          Text(
-            widget.description!,
+          DefaultTextStyle.merge(
             style: theme.textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
               height: 1.35,
             ),
+            child: widget.descriptionWidget ?? Text(widget.description!),
           ),
         ],
         const SizedBox(height: 10),
@@ -84,8 +94,18 @@ class _OutlinedTextSettingState extends State<OutlinedTextSetting> {
           keyboardType: widget.keyboardType,
           obscureText: widget.obscureText,
           inputFormatters: widget.inputFormatters,
+          minLines: widget.minLines,
+          maxLines: widget.maxLines,
+          autocorrect: widget.autocorrect,
+          enableSuggestions: widget.autocorrect,
+          smartQuotesType: widget.autocorrect ? null : SmartQuotesType.disabled,
+          smartDashesType: widget.autocorrect ? null : SmartDashesType.disabled,
           onChanged: widget.onChanged,
-          decoration: InputDecoration(hintText: widget.hintText),
+          decoration: InputDecoration(
+            hintText: widget.hintText,
+            errorText: widget.errorText,
+            errorMaxLines: 4,
+          ),
         ),
       ],
     );

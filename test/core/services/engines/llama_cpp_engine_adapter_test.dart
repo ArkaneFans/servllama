@@ -55,6 +55,7 @@ void main() {
           port: 9091,
           apiKey: 'configured-key',
           contextSize: 8192,
+          customArgs: '--threads-batch 6\n--ubatch-size 128',
         ),
         onPhase: (_) {},
       );
@@ -67,7 +68,78 @@ void main() {
       );
       expect(process.startArguments.single, contains('configured-key'));
       expect(process.startArguments.single, contains('8192'));
+      expect(
+        process.startArguments.single.skip(
+          process.startArguments.single.length - 4,
+        ),
+        ['--threads-batch', '6', '--ubatch-size', '128'],
+      );
     });
+
+    test(
+      'applies the same custom options while changing the selected model',
+      () async {
+        final process = _FakeProcessService();
+        final control = _FakeControlClient();
+        final adapter = _adapter(process: process, control: control);
+        const settings = ServerLaunchSettings(customArgs: '--ctx-size 16384');
+        for (final modelId in ['alpha', 'beta']) {
+          final result = await adapter.start(
+            modelId: modelId,
+            settings: settings,
+            onPhase: (_) {},
+          );
+          expect(result.activeModelId, modelId);
+          expect(result.activeModelName, modelId);
+          expect(control.baseUrl, 'http://127.0.0.1:8080');
+          final args = process.startArguments.last;
+          expect(
+            args,
+            containsAllInOrder([
+              '--model',
+              '/models/$modelId/model.gguf',
+              '--alias',
+              modelId,
+            ]),
+          );
+          expect(args.skip(args.length - 2), ['--ctx-size', '16384']);
+          await adapter.stop(onPhase: (_) {});
+        }
+        expect(process.startArguments, hasLength(2));
+      },
+    );
+
+    test(
+      'reports invalid custom configuration without starting a model process',
+      () async {
+        final process = _FakeProcessService();
+        final control = _FakeControlClient();
+        final adapter = _adapter(process: process, control: control);
+        for (final customArgs in [
+          '--port 9001',
+          '--model other.gguf',
+          '--value "unfinished',
+        ]) {
+          await expectLater(
+            adapter.start(
+              modelId: 'alpha',
+              settings: ServerLaunchSettings(customArgs: customArgs),
+              onPhase: (_) {},
+            ),
+            throwsA(
+              isA<EngineAdapterException>().having(
+                (error) => error.kind,
+                'kind',
+                EngineRuntimeErrorKind.invalidServerArguments,
+              ),
+            ),
+          );
+        }
+        expect(process.startArguments, isEmpty);
+        expect(process.stopCount, 0);
+        expect(control.baseUrl, isNull);
+      },
+    );
 
     test('stops the process when model readiness fails', () async {
       final process = _FakeProcessService();

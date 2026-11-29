@@ -8,6 +8,7 @@ import 'package:servllama/core/logging/app_logger.dart';
 import 'package:servllama/core/services/app_l10n_service.dart';
 import 'package:servllama/core/services/foreground_task_service.dart';
 import 'package:servllama/core/services/llama_server_environment.dart';
+import 'package:servllama/core/services/llama_server_log_redactor.dart';
 import 'package:servllama/core/services/native_library_dir_service.dart';
 import 'package:servllama/core/storage/kv_storage.dart';
 
@@ -111,16 +112,12 @@ class LlamaServerService implements LlamaServerProcessService {
           .getNativeLibraryDir();
       final binaryPath = '$nativeLibraryDir/$_binaryFileName';
       final arguments = args ?? <String>[];
+      final logRedactor = LlamaServerLogRedactor(arguments);
 
-      _logger.info(
-        'Starting llama-server...',
+      _logger.event(
+        'llama_server_start',
         channel: LogChannel.server,
-        inMemory: true,
-      );
-      _logger.info(
-        'Command: $binaryPath ${arguments.join(' ')}',
-        channel: LogChannel.server,
-        inMemory: true,
+        fields: {'argument_count': arguments.length},
       );
 
       final process = await Process.start(
@@ -135,8 +132,10 @@ class LlamaServerService implements LlamaServerProcessService {
 
       process.stdout
           .transform(const Utf8Decoder(allowMalformed: true))
+          .transform(const LineSplitter())
           .listen(
-            (data) => _handleProcessOutput(data, isError: false),
+            (line) =>
+                _handleProcessOutput(logRedactor.redact(line), isError: false),
             onError: (Object error) => _logger.warning(
               'Failed to read server stdout',
               channel: LogChannel.server,
@@ -146,8 +145,10 @@ class LlamaServerService implements LlamaServerProcessService {
           );
       process.stderr
           .transform(const Utf8Decoder(allowMalformed: true))
+          .transform(const LineSplitter())
           .listen(
-            (data) => _handleProcessOutput(data, isError: true),
+            (line) =>
+                _handleProcessOutput(logRedactor.redact(line), isError: true),
             onError: (Object error) => _logger.warning(
               'Failed to read server stderr',
               channel: LogChannel.server,
@@ -185,11 +186,14 @@ class LlamaServerService implements LlamaServerProcessService {
       );
       return true;
     } catch (error) {
-      _logger.error(
-        'Server started failed',
+      _logger.event(
+        'llama_server_start_failed',
         channel: LogChannel.server,
-        inMemory: true,
-        error: error,
+        level: LogLevel.error,
+        fields: {
+          ...AppLogger.errorFields(error),
+          if (error is ProcessException) 'os_error': error.errorCode,
+        },
       );
       if (_process != null) {
         await stopServer();
@@ -233,18 +237,13 @@ class LlamaServerService implements LlamaServerProcessService {
     }
   }
 
-  void _handleProcessOutput(String data, {required bool isError}) {
-    final lines = data.split('\n');
-    for (final line in lines) {
-      final message = line.trim();
-      if (message.isEmpty) {
-        continue;
-      }
-      if (isError) {
-        _logger.warning(message, channel: LogChannel.server, inMemory: true);
-      } else {
-        _logger.info(message, channel: LogChannel.server, inMemory: true);
-      }
+  void _handleProcessOutput(String line, {required bool isError}) {
+    final message = line.trim();
+    if (message.isEmpty) return;
+    if (isError) {
+      _logger.warning(message, channel: LogChannel.server, inMemory: true);
+    } else {
+      _logger.info(message, channel: LogChannel.server, inMemory: true);
     }
   }
 

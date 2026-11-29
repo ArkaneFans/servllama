@@ -6,6 +6,10 @@ enum ServerListenMode { localhost, allInterfaces }
 
 enum FlashAttentionMode { auto, enabled, disabled }
 
+enum EmbeddingPooling { auto, last, mean, cls }
+
+enum KvCacheType { f32, f16, bf16, q8_0, q4_0, q4_1, iq4Nl, q5_0, q5_1 }
+
 enum ServerLogLevel { error, warning, info, debug }
 
 class ServerLaunchSettings {
@@ -18,8 +22,13 @@ class ServerLaunchSettings {
     this.batchSize = defaultBatchSize,
     this.parallelSlots = defaultParallelSlots,
     this.imageMaxTokens = defaultImageMaxTokens,
+    this.embeddingMode = false,
+    this.embeddingPooling = EmbeddingPooling.auto,
     this.flashAttentionMode = defaultFlashAttentionMode,
+    this.cacheTypeK = KvCacheType.f16,
+    this.cacheTypeV = KvCacheType.f16,
     this.useMmap = true,
+    this.customArgs = '',
     this.logEnabled = true,
     this.logLevel = defaultLogLevel,
     this.llamaCppBackend = defaultLlamaCppBackend,
@@ -93,8 +102,13 @@ class ServerLaunchSettings {
   final int batchSize;
   final int parallelSlots;
   final int imageMaxTokens;
+  final bool embeddingMode;
+  final EmbeddingPooling embeddingPooling;
   final FlashAttentionMode flashAttentionMode;
+  final KvCacheType cacheTypeK;
+  final KvCacheType cacheTypeV;
   final bool useMmap;
+  final String customArgs;
   final bool logEnabled;
   final ServerLogLevel logLevel;
   final LlamaCppBackend llamaCppBackend;
@@ -116,8 +130,13 @@ class ServerLaunchSettings {
     int? batchSize,
     int? parallelSlots,
     int? imageMaxTokens,
+    bool? embeddingMode,
+    EmbeddingPooling? embeddingPooling,
     FlashAttentionMode? flashAttentionMode,
+    KvCacheType? cacheTypeK,
+    KvCacheType? cacheTypeV,
     bool? useMmap,
+    String? customArgs,
     bool? logEnabled,
     ServerLogLevel? logLevel,
     LlamaCppBackend? llamaCppBackend,
@@ -136,8 +155,13 @@ class ServerLaunchSettings {
       batchSize: batchSize ?? this.batchSize,
       parallelSlots: parallelSlots ?? this.parallelSlots,
       imageMaxTokens: imageMaxTokens ?? this.imageMaxTokens,
+      embeddingMode: embeddingMode ?? this.embeddingMode,
+      embeddingPooling: embeddingPooling ?? this.embeddingPooling,
       flashAttentionMode: flashAttentionMode ?? this.flashAttentionMode,
+      cacheTypeK: cacheTypeK ?? this.cacheTypeK,
+      cacheTypeV: cacheTypeV ?? this.cacheTypeV,
       useMmap: useMmap ?? this.useMmap,
+      customArgs: customArgs ?? this.customArgs,
       logEnabled: logEnabled ?? this.logEnabled,
       logLevel: logLevel ?? this.logLevel,
       llamaCppBackend: llamaCppBackend ?? this.llamaCppBackend,
@@ -189,4 +213,8 @@ extension FlashAttentionModeX on FlashAttentionMode {
         return 'off';
     }
   }
+}
+
+extension KvCacheTypeX on KvCacheType {
+  String get cliValue => this == KvCacheType.iq4Nl ? 'iq4_nl' : name;
 }
