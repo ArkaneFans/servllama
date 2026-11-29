@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:servllama/core/models/inference_engine.dart';
@@ -20,6 +21,7 @@ import 'package:servllama/core/services/server_launch_settings_loader.dart';
 import 'package:servllama/core/storage/kv_storage.dart';
 import 'package:servllama/core/storage/server_prefs_keys.dart';
 import 'package:servllama/features/server/pages/server_config_page.dart';
+import 'package:servllama/shared/widgets/settings_section.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -180,6 +182,7 @@ void main() {
       expect(find.byKey(const Key('server_config_cache_type_v')), findsNothing);
       expect(configProvider.customArgs, '--port 9001');
       expect(find.byKey(const Key('server_config_custom_args')), findsNothing);
+      expect(find.text('启动参数'), findsNothing);
     });
 
     testWidgets('saves port changes immediately to server configuration', (
@@ -292,6 +295,21 @@ void main() {
         expect(find.text('向量启用'), findsOneWidget);
         expect(find.text('控制是否支持向量模型服务'), findsOneWidget);
         expect(
+          tester.getTopLeft(find.text('使用 mmap 内存映射')).dy,
+          lessThan(tester.getTopLeft(modeTile).dy),
+        );
+        expect(
+          tester
+              .widget<SettingsSection>(
+                find.ancestor(
+                  of: modeTile,
+                  matching: find.byType(SettingsSection),
+                ),
+              )
+              .title,
+          '高级',
+        );
+        expect(
           find.byKey(const Key('server_config_embedding_pooling')),
           findsNothing,
         );
@@ -315,6 +333,14 @@ void main() {
           'last',
         );
         expect(configProvider.embeddingPooling, EmbeddingPooling.last);
+        expect(
+          tester
+              .getTopLeft(
+                find.byKey(const Key('server_config_embedding_pooling')),
+              )
+              .dy,
+          greaterThan(tester.getBottomLeft(modeTile).dy),
+        );
         expect(
           await kvStorage.getString(ServerPrefsKeys.embeddingPooling),
           'last',
@@ -397,6 +423,21 @@ void main() {
     testWidgets(
       'restores, saves and validates custom arguments without starting the server',
       (tester) async {
+        final launches = <MethodCall>[];
+        const channel = MethodChannel('plugins.flutter.io/url_launcher');
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          (call) async {
+            launches.add(call);
+            return true;
+          },
+        );
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            channel,
+            null,
+          ),
+        );
         const savedArgs = '  --threads-batch 6\n--ubatch-size 128  ';
         SharedPreferences.setMockInitialValues({
           ServerPrefsKeys.customArgs: savedArgs,
@@ -453,6 +494,40 @@ void main() {
         );
         final input = tester.widget<TextField>(field);
         expect(find.text('自定义启动参数'), findsOneWidget);
+        expect(
+          tester
+              .widget<SettingsSection>(
+                find.ancestor(
+                  of: setting,
+                  matching: find.byType(SettingsSection),
+                ),
+              )
+              .title,
+          '启动参数',
+        );
+        expect(
+          tester.getTopLeft(find.text('日志')).dy,
+          lessThan(tester.getTopLeft(find.text('启动参数')).dy),
+        );
+        expect(
+          find.text(
+            '可以追加或覆盖页面自动生成的配置参数（模型和网络相关的除外），使用空格或换行分隔，含空格的值请加引号。注意，错误的参数可能导致服务异常，具体参数详见：',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('llama.cpp 服务器参数文档'), findsOneWidget);
+        final docsLink = find.byKey(
+          const Key('server_config_custom_args_docs'),
+        );
+        await tester.ensureVisible(docsLink);
+        await tester.tap(docsLink);
+        await tester.pumpAndSettle();
+        expect(
+          launches.single.arguments['url'],
+          'https://github.com/ggml-org/llama.cpp/tree/master/tools/server',
+        );
+        await tester.ensureVisible(field);
+        await tester.pumpAndSettle();
         expect(input.controller?.text, savedArgs);
         expect(input.minLines, 3);
         expect(input.maxLines, 6);

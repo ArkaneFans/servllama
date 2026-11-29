@@ -9,6 +9,7 @@ import 'package:servllama/core/providers/engine_runtime_provider.dart';
 import 'package:servllama/features/server/widgets/llama_cpp_backend_settings.dart';
 import 'package:servllama/features/server/widgets/mnn_backend_settings.dart';
 import 'package:servllama/shared/l10n/runtime_labels.dart';
+import 'package:servllama/shared/widgets/app_message.dart';
 import 'package:servllama/shared/widgets/outlined_text_setting.dart';
 import 'package:servllama/shared/widgets/segmented_setting.dart';
 import 'package:servllama/shared/widgets/settings_section.dart';
@@ -17,6 +18,7 @@ import 'package:servllama/shared/widgets/slider_number_setting.dart';
 import 'package:servllama/shared/widgets/switch_setting_tile.dart';
 import 'package:servllama/shared/widgets/engine_badge.dart';
 import 'package:servllama/l10n/l10n.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class ServerConfigPage extends StatelessWidget {
   const ServerConfigPage({super.key, this.provider});
@@ -194,40 +196,6 @@ class _ServerConfigViewState extends State<_ServerConfigView> {
                               title: l10n.serverConfigSectionInference,
                               child: SettingsTileList(
                                 children: [
-                                  SwitchSettingTile(
-                                    key: const Key(
-                                      'server_config_embedding_mode',
-                                    ),
-                                    title: l10n.serverConfigEmbeddingMode,
-                                    subtitle: l10n
-                                        .serverConfigEmbeddingModeDescription,
-                                    value: provider.embeddingMode,
-                                    onChanged: provider.updateEmbeddingMode,
-                                  ),
-                                  if (provider.embeddingMode)
-                                    _ServerDropdownSetting<EmbeddingPooling>(
-                                      key: const Key(
-                                        'server_config_embedding_pooling',
-                                      ),
-                                      label: l10n.serverConfigEmbeddingPooling,
-                                      description: l10n
-                                          .serverConfigEmbeddingPoolingDescription,
-                                      value: provider.embeddingPooling,
-                                      items: [
-                                        for (final pooling
-                                            in EmbeddingPooling.values)
-                                          DropdownMenuItem(
-                                            value: pooling,
-                                            child: Text(
-                                              pooling == EmbeddingPooling.auto
-                                                  ? l10n.serverConfigEmbeddingPoolingAuto
-                                                  : pooling.name,
-                                            ),
-                                          ),
-                                      ],
-                                      onChanged:
-                                          provider.updateEmbeddingPooling,
-                                    ),
                                   SliderNumberSetting(
                                     label: l10n.serverConfigContextSize,
                                     description:
@@ -365,25 +333,40 @@ class _ServerConfigViewState extends State<_ServerConfigView> {
                                     value: provider.useMmap,
                                     onChanged: provider.updateUseMmap,
                                   ),
-                                  OutlinedTextSetting(
-                                    key: const Key('server_config_custom_args'),
-                                    label: l10n.serverConfigCustomArgs,
-                                    description:
-                                        l10n.serverConfigCustomArgsDescription,
-                                    hintText: l10n.serverConfigCustomArgsHint,
-                                    value: provider.customArgs,
-                                    keyboardType: TextInputType.multiline,
-                                    minLines: 3,
-                                    maxLines: 6,
-                                    autocorrect: false,
-                                    errorText: customArgsError == null
-                                        ? null
-                                        : RuntimeLabels.serverCustomArgsError(
-                                            l10n,
-                                            customArgsError,
-                                          ),
-                                    onChanged: provider.updateCustomArgs,
+                                  SwitchSettingTile(
+                                    key: const Key(
+                                      'server_config_embedding_mode',
+                                    ),
+                                    title: l10n.serverConfigEmbeddingMode,
+                                    subtitle: l10n
+                                        .serverConfigEmbeddingModeDescription,
+                                    value: provider.embeddingMode,
+                                    onChanged: provider.updateEmbeddingMode,
                                   ),
+                                  if (provider.embeddingMode)
+                                    _ServerDropdownSetting<EmbeddingPooling>(
+                                      key: const Key(
+                                        'server_config_embedding_pooling',
+                                      ),
+                                      label: l10n.serverConfigEmbeddingPooling,
+                                      description: l10n
+                                          .serverConfigEmbeddingPoolingDescription,
+                                      value: provider.embeddingPooling,
+                                      items: [
+                                        for (final pooling
+                                            in EmbeddingPooling.values)
+                                          DropdownMenuItem(
+                                            value: pooling,
+                                            child: Text(
+                                              pooling == EmbeddingPooling.auto
+                                                  ? l10n.serverConfigEmbeddingPoolingAuto
+                                                  : pooling.name,
+                                            ),
+                                          ),
+                                      ],
+                                      onChanged:
+                                          provider.updateEmbeddingPooling,
+                                    ),
                                 ],
                               ),
                             ),
@@ -427,6 +410,62 @@ class _ServerConfigViewState extends State<_ServerConfigView> {
                               ],
                             ),
                           ),
+                          if (activeEngine == InferenceEngine.llamaCpp) ...[
+                            const SizedBox(height: 18),
+                            SettingsSection(
+                              title: l10n.serverConfigSectionStartup,
+                              child: SettingsTileList(
+                                children: [
+                                  OutlinedTextSetting(
+                                    key: const Key('server_config_custom_args'),
+                                    label: l10n.serverConfigCustomArgs,
+                                    descriptionWidget: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          l10n.serverConfigCustomArgsDescription,
+                                        ),
+                                        TextButton.icon(
+                                          key: const Key(
+                                            'server_config_custom_args_docs',
+                                          ),
+                                          style: TextButton.styleFrom(
+                                            padding: EdgeInsets.zero,
+                                            alignment: Alignment.centerLeft,
+                                            textStyle: Theme.of(
+                                              context,
+                                            ).textTheme.bodySmall,
+                                          ),
+                                          onPressed: _openServerDocs,
+                                          icon: const Icon(
+                                            Icons.open_in_new,
+                                            size: 16,
+                                          ),
+                                          label: Text(
+                                            l10n.serverConfigCustomArgsDocs,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    hintText: l10n.serverConfigCustomArgsHint,
+                                    value: provider.customArgs,
+                                    keyboardType: TextInputType.multiline,
+                                    minLines: 3,
+                                    maxLines: 6,
+                                    autocorrect: false,
+                                    errorText: customArgsError == null
+                                        ? null
+                                        : RuntimeLabels.serverCustomArgsError(
+                                            l10n,
+                                            customArgsError,
+                                          ),
+                                    onChanged: provider.updateCustomArgs,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 18),
                           SettingsSection(
                             title: l10n.serverConfigSectionReset,
@@ -482,6 +521,27 @@ class _ServerConfigViewState extends State<_ServerConfigView> {
       return;
     }
     await _syncEndpoint(context);
+  }
+
+  Future<void> _openServerDocs() async {
+    var opened = false;
+    try {
+      opened = await launchUrl(
+        Uri.parse(
+          'https://github.com/ggml-org/llama.cpp/tree/master/tools/server',
+        ),
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (_) {
+      // A browser may not be available on the device.
+    }
+    if (!opened && mounted) {
+      AppMessage.show(
+        context,
+        context.l10n.serverConfigCustomArgsDocsOpenFailed,
+        tone: AppMessageTone.error,
+      );
+    }
   }
 
   Future<void> _syncEndpoint(BuildContext context) async {

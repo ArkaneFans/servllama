@@ -564,7 +564,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get serverConfigCustomArgsDescription =>
-      '追加到页面配置生成的参数后，重复的标量参数采用自定义值，下次启动生效。使用空格或换行分隔，含空格的值请加引号。';
+      '可以追加或覆盖页面自动生成的配置参数（模型和网络相关的除外），使用空格或换行分隔，含空格的值请加引号。注意，错误的参数可能导致服务异常，具体参数详见：';
+
+  @override
+  String get serverConfigCustomArgsDocs => 'llama.cpp 服务器参数文档';
+
+  @override
+  String get serverConfigCustomArgsDocsOpenFailed => '无法打开参数文档，请稍后重试。';
 
   @override
   String get serverConfigCustomArgsHint =>
@@ -658,6 +664,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get serverConfigLogLevelDebug => '调试';
+
+  @override
+  String get serverConfigSectionStartup => '启动参数';
 
   @override
   String get serverConfigSectionReset => '重置';

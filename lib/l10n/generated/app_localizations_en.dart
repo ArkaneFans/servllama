@@ -583,7 +583,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serverConfigCustomArgsDescription =>
-      'Append extra arguments after page settings; repeated scalar options use the custom value. Applies on the next start. Separate arguments with spaces or newlines and quote values containing spaces.';
+      'Append or override arguments generated from page settings, except model and network options. Separate arguments with spaces or newlines and quote values containing spaces. Incorrect arguments may cause server problems. For details, see:';
+
+  @override
+  String get serverConfigCustomArgsDocs =>
+      'llama.cpp server parameter documentation';
+
+  @override
+  String get serverConfigCustomArgsDocsOpenFailed =>
+      'Could not open the parameter documentation. Please try again.';
 
   @override
   String get serverConfigCustomArgsHint =>
@@ -687,6 +695,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serverConfigLogLevelDebug => 'Debug';
+
+  @override
+  String get serverConfigSectionStartup => 'Startup arguments';
 
   @override
   String get serverConfigSectionReset => 'Reset';

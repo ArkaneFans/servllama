@@ -6,6 +6,7 @@ class OutlinedTextSetting extends StatefulWidget {
     super.key,
     required this.label,
     this.description,
+    this.descriptionWidget,
     this.hintText,
     required this.value,
     required this.onChanged,
@@ -16,10 +17,11 @@ class OutlinedTextSetting extends StatefulWidget {
     this.maxLines = 1,
     this.errorText,
     this.autocorrect = true,
-  });
+  }) : assert(description == null || descriptionWidget == null);
 
   final String label;
   final String? description;
+  final Widget? descriptionWidget;
   final String? hintText;
   final String value;
   final ValueChanged<String> onChanged;
@@ -76,14 +78,14 @@ class _OutlinedTextSettingState extends State<OutlinedTextSetting> {
             fontWeight: FontWeight.w600,
           ),
         ),
-        if (widget.description != null) ...[
+        if (widget.description != null || widget.descriptionWidget != null) ...[
           const SizedBox(height: 2),
-          Text(
-            widget.description!,
+          DefaultTextStyle.merge(
             style: theme.textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
               height: 1.35,
             ),
+            child: widget.descriptionWidget ?? Text(widget.description!),
           ),
         ],
         const SizedBox(height: 10),

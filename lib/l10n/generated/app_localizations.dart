@@ -1169,8 +1169,20 @@ abstract class AppLocalizations {
   /// No description provided for @serverConfigCustomArgsDescription.
   ///
   /// In en, this message translates to:
-  /// **'Append extra arguments after page settings; repeated scalar options use the custom value. Applies on the next start. Separate arguments with spaces or newlines and quote values containing spaces.'**
+  /// **'Append or override arguments generated from page settings, except model and network options. Separate arguments with spaces or newlines and quote values containing spaces. Incorrect arguments may cause server problems. For details, see:'**
   String get serverConfigCustomArgsDescription;
+
+  /// No description provided for @serverConfigCustomArgsDocs.
+  ///
+  /// In en, this message translates to:
+  /// **'llama.cpp server parameter documentation'**
+  String get serverConfigCustomArgsDocs;
+
+  /// No description provided for @serverConfigCustomArgsDocsOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the parameter documentation. Please try again.'**
+  String get serverConfigCustomArgsDocsOpenFailed;
 
   /// No description provided for @serverConfigCustomArgsHint.
   ///
@@ -1345,6 +1357,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Debug'**
   String get serverConfigLogLevelDebug;
+
+  /// No description provided for @serverConfigSectionStartup.
+  ///
+  /// In en, this message translates to:
+  /// **'Startup arguments'**
+  String get serverConfigSectionStartup;
 
   /// No description provided for @serverConfigSectionReset.
   ///

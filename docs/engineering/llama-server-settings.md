@@ -8,6 +8,7 @@ restart a running server.
 
 ## Embeddings
 
+- Embedding controls follow mmap at the end of the Advanced section.
 - **Enable embeddings** defaults to off. Enabling it adds `--embeddings` to
   support embedding requests, including `/v1/embeddings`. Dedicated GGUF
   embedding models are recommended for semantic retrieval.
@@ -42,10 +43,13 @@ embeddings off, model-default pooling and `f16` for both caches.
 
 ## Custom startup arguments
 
-The llama.cpp-only Advanced section has one optional multiline field,
-`customArgs`, defaulting to empty. Preferences preserve the exact input,
-including whitespace and unfinished edits. Clearing the field or resetting
+The llama.cpp-only Startup arguments section follows Logs and has one optional
+multiline field, `customArgs`, defaulting to empty. Preferences preserve the exact
+input, including whitespace and unfinished edits. Clearing the field or resetting
 settings removes the extra arguments. Changes apply on the next server start.
+The field description explains overriding, model/network restrictions and input
+syntax, warns about invalid arguments, and links to the upstream
+[server parameter documentation](https://github.com/ggml-org/llama.cpp/tree/master/tools/server).
 
 `ServerCustomArgsParser` splits spaces/newlines, single/double quotes, escaped
 characters and backslash-newline continuations into argv. Single quotes keep
