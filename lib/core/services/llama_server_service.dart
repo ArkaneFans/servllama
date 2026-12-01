@@ -119,6 +119,11 @@ class LlamaServerService implements LlamaServerProcessService {
         channel: LogChannel.server,
         fields: {'argument_count': arguments.length},
       );
+      _logger.info(
+        'Command: $binaryPath ${arguments.join(' ')}',
+        channel: LogChannel.server,
+        inMemory: true,
+      );
 
       final process = await Process.start(
         binaryPath,
