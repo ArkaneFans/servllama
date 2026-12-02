@@ -573,6 +573,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get serverConfigCustomArgsDocsOpenFailed => '无法打开参数文档，请稍后重试。';
 
   @override
+  String get serverConfigPreviewCommand => '查看启动命令';
+
+  @override
+  String get serverConfigCommandTitle => 'llama-server 启动命令';
+
+  @override
+  String get serverConfigCommandDescription => '根据当前配置和所选模型生成';
+
+  @override
+  String get serverConfigCopyCommand => '复制命令';
+
+  @override
+  String get serverConfigCommandCopied => '启动命令已复制';
+
+  @override
+  String get serverConfigCommandPreviewFailed => '无法生成启动命令，请检查所选模型和配置。';
+
+  @override
   String get serverConfigCustomArgsHint =>
       '--threads-batch 4\n--ubatch-size 128\n--no-context-shift';
 

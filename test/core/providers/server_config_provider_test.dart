@@ -3,9 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:mnn_engine/mnn_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:servllama/core/errors/model_operation_exception.dart';
+import 'package:servllama/core/models/llama_cpp_backend.dart';
+import 'package:servllama/core/models/model_descriptor.dart';
 import 'package:servllama/core/models/server_launch_settings.dart';
 import 'package:servllama/core/providers/server_config_provider.dart';
+import 'package:servllama/core/repositories/local_model_repository.dart';
 import 'package:servllama/core/services/app_l10n_service.dart';
+import 'package:servllama/core/services/llama_cpp_device_probe_service.dart';
+import 'package:servllama/core/services/native_library_dir_service.dart';
 import 'package:servllama/core/services/server_custom_args_parser.dart';
 import 'package:servllama/core/services/server_launch_settings_loader.dart';
 import 'package:servllama/core/storage/kv_storage.dart';
@@ -35,6 +41,61 @@ void main() {
         expect(loader.calls, 1);
         expect(provider.port, 9003);
         provider.dispose();
+      },
+    );
+
+    test(
+      'command preview freezes edits and never probes or changes a model',
+      () async {
+        final native = _BlockingNativeLibraryDirService();
+        final models = _PreviewModelRepository();
+        var probes = 0;
+        final provider = ServerConfigProvider(
+          kvStorage: KvStorage(),
+          modelRepository: models,
+          nativeLibraryDirService: native,
+          llamaCppDeviceProbeService: LlamaCppDeviceProbeService(
+            resultOverride: () {
+              probes++;
+              return LlamaCppDeviceProbeResult.cpuOnly;
+            },
+          ),
+        );
+        addTearDown(provider.dispose);
+        await provider.updateCustomArgs('--ctx-size 8192');
+        final preview = provider.buildLlamaCppCommandPreview('chat');
+        await native.requested.future;
+        await provider.updateContextSize(16384);
+        native.path.complete('/native');
+        final command = await preview;
+        expect(command, contains('--model /models/chat.gguf --alias chat'));
+        expect(command, contains('--ctx-size 4096'));
+        expect(command, endsWith('--ctx-size 8192'));
+        expect(command, isNot(contains('--mmproj')));
+        expect(command, isNot(contains('16384')));
+        expect(provider.contextSize, 16384);
+        expect(probes, 0);
+
+        await provider.updateCustomArgs('--port 9001');
+        await expectLater(
+          provider.buildLlamaCppCommandPreview('chat'),
+          throwsA(isA<ServerCustomArgsException>()),
+        );
+        expect(native.calls, 1);
+        expect(models.calls, 1);
+        await provider.updateCustomArgs('');
+        await expectLater(
+          provider.buildLlamaCppCommandPreview('deleted'),
+          throwsA(isA<ModelOperationException>()),
+        );
+        expect(native.calls, 1);
+        final placeholder = await provider.buildLlamaCppCommandPreview(null);
+        expect(
+          placeholder,
+          contains("--model '<model-path>' --alias '<model-name>'"),
+        );
+        expect(models.calls, 2);
+        expect(probes, 0);
       },
     );
 
@@ -256,4 +317,38 @@ class _BlockingLoadLoader extends ServerLaunchSettingsLoader {
 
   @override
   Future<void> save(ServerLaunchSettings settings) async {}
+}
+
+class _BlockingNativeLibraryDirService extends NativeLibraryDirService {
+  final requested = Completer<void>();
+  final path = Completer<String>();
+  int calls = 0;
+
+  @override
+  Future<String> getNativeLibraryDir() {
+    calls++;
+    if (!requested.isCompleted) requested.complete();
+    return path.future;
+  }
+}
+
+class _PreviewModelRepository extends LocalModelRepository {
+  int calls = 0;
+
+  @override
+  Future<List<ModelDescriptor>> listModels() async {
+    calls++;
+    return [
+      ModelDescriptor(
+        id: 'chat-id',
+        modelName: 'chat',
+        sizeBytes: 1,
+        storedDirectoryPath: '/models',
+        storedFilePath: '/models/chat.gguf',
+        mmprojFilePath: '/models/projector.gguf',
+        visionEnabled: false,
+        importedAt: DateTime(2026),
+      ),
+    ];
+  }
 }

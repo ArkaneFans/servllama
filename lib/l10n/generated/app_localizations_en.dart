@@ -594,6 +594,26 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not open the parameter documentation. Please try again.';
 
   @override
+  String get serverConfigPreviewCommand => 'View startup command';
+
+  @override
+  String get serverConfigCommandTitle => 'llama-server startup command';
+
+  @override
+  String get serverConfigCommandDescription =>
+      'Generated from the current settings and selected model';
+
+  @override
+  String get serverConfigCopyCommand => 'Copy command';
+
+  @override
+  String get serverConfigCommandCopied => 'Startup command copied';
+
+  @override
+  String get serverConfigCommandPreviewFailed =>
+      'Could not generate the startup command. Check the selected model and settings.';
+
+  @override
   String get serverConfigCustomArgsHint =>
       '--threads-batch 4\n--ubatch-size 128\n--no-context-shift';
 

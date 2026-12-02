@@ -10,6 +10,29 @@ void main() {
     const modelPath = '/app/models/qwen/model.gguf';
     const modelAlias = 'qwen';
 
+    test('formatted commands preserve literal argv when copied', () {
+      const executable = '/native libs/libllama-server.so';
+      const arguments = [
+        '--chat-template-file',
+        r'C:\templates\my template.jinja',
+        '--grammar',
+        "root ::= 'hello'\n",
+        '--chat-template',
+        r'$HOME `literal`',
+        '--empty-option',
+        '',
+      ];
+      final command = ServerLaunchArgsBuilder.formatCommand(
+        executable,
+        arguments,
+      );
+      expect(const ServerCustomArgsParser().parse(command), [
+        executable,
+        ...arguments,
+      ]);
+      expect(command, startsWith("'/native libs/libllama-server.so' "));
+    });
+
     test('builds default args without optional flags', () {
       expect(
         builder.build(

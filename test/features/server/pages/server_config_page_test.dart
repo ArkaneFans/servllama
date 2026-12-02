@@ -9,6 +9,7 @@ import 'package:servllama/core/models/model_descriptor.dart';
 import 'package:servllama/core/models/llama_cpp_backend.dart';
 import 'package:servllama/core/models/server_launch_settings.dart';
 import 'package:servllama/core/services/llama_cpp_device_probe_service.dart';
+import 'package:servllama/core/services/native_library_dir_service.dart';
 import 'package:servllama/core/providers/server_config_provider.dart';
 import 'package:servllama/core/providers/engine_runtime_provider.dart';
 import 'package:servllama/core/repositories/local_model_repository.dart';
@@ -21,6 +22,7 @@ import 'package:servllama/core/services/server_launch_settings_loader.dart';
 import 'package:servllama/core/storage/kv_storage.dart';
 import 'package:servllama/core/storage/server_prefs_keys.dart';
 import 'package:servllama/features/server/pages/server_config_page.dart';
+import 'package:servllama/shared/widgets/app_message.dart';
 import 'package:servllama/shared/widgets/settings_section.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -183,6 +185,10 @@ void main() {
       expect(configProvider.customArgs, '--port 9001');
       expect(find.byKey(const Key('server_config_custom_args')), findsNothing);
       expect(find.text('启动参数'), findsNothing);
+      expect(
+        find.byKey(const Key('server_config_preview_command')),
+        findsNothing,
+      );
     });
 
     testWidgets('saves port changes immediately to server configuration', (
@@ -576,6 +582,156 @@ void main() {
       },
     );
 
+    testWidgets(
+      'previews current launch arguments and copies without starting a model',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({
+          ServerPrefsKeys.apiKey: 'preview-api-key',
+          ServerPrefsKeys.embeddingMode: true,
+          ServerPrefsKeys.embeddingPooling: 'last',
+          ServerPrefsKeys.cacheTypeK: 'q8_0',
+          ServerPrefsKeys.llamaCppBackend: 'hexagon',
+          ServerPrefsKeys.customArgs:
+              '--ctx-size 16384\n--chat-template-file "/templates/my template.jinja"',
+        });
+        final configProvider = ServerConfigProvider(
+          kvStorage: KvStorage(),
+          modelRepository: _FixedModelStoragePaths(
+            '/models',
+            mmprojFilePath: '/models/my projector.gguf',
+          ),
+          nativeLibraryDirService: _FixedNativeLibraryDirService(),
+          llamaCppDeviceProbeService: LlamaCppDeviceProbeService(
+            resultOverride: () =>
+                const LlamaCppDeviceProbeResult(hexagonDeviceName: 'HTP1'),
+          ),
+        );
+        final serverService = _FakeLlamaServerService();
+        final serverProvider = EngineRuntimeProvider(
+          kvStorage: KvStorage(),
+          llamaCppAdapter: LlamaCppEngineAdapter(
+            serverService: serverService,
+            settingsLoader: _FixedServerLaunchSettingsLoader(
+              const ServerLaunchSettings(),
+            ),
+            modelRepository: _FixedModelStoragePaths('/models'),
+          ),
+          mnnAdapter: StubEngineAdapter(),
+          settingsLoader: _FixedServerLaunchSettingsLoader(
+            const ServerLaunchSettings(),
+          ),
+        );
+        addTearDown(() {
+          AppMessage.dismiss();
+          configProvider.dispose();
+          serverProvider.dispose();
+          serverService.dispose();
+        });
+        String? copied;
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          (call) async {
+            if (call.method == 'Clipboard.setData') {
+              copied = call.arguments['text'] as String;
+            }
+            return null;
+          },
+        );
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            SystemChannels.platform,
+            null,
+          ),
+        );
+        tester.view.physicalSize = const Size(360, 720);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.runAsync(serverProvider.ensureRestored);
+        await tester.pumpWidget(
+          _TestApp(
+            serverProvider: serverProvider,
+            child: ServerConfigPage(provider: configProvider),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final preview = find.byKey(const Key('server_config_preview_command'));
+        await tester.scrollUntilVisible(
+          preview,
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester.getTopLeft(preview).dy,
+          greaterThan(
+            tester
+                .getBottomLeft(
+                  find.byKey(const Key('server_config_custom_args')),
+                )
+                .dy,
+          ),
+        );
+        await tester.tap(preview);
+        await tester.pumpAndSettle();
+        expect(find.text('llama-server 启动命令'), findsOneWidget);
+        expect(find.text('根据当前配置和所选模型生成'), findsOneWidget);
+        expect(find.text('尚未选择模型，模型路径和名称以占位符显示。'), findsNothing);
+        final commandText = find.byKey(const Key('server_config_command_text'));
+        expect(
+          tester.widget<SelectableText>(commandText).data,
+          contains("--model '<model-path>' --alias '<model-name>'"),
+        );
+        await tester.tap(find.text('关闭').last);
+        await tester.pumpAndSettle();
+
+        await tester.runAsync(() => serverProvider.selectModel('test-model'));
+        await tester.tap(preview);
+        await tester.pumpAndSettle();
+        final command = tester.widget<SelectableText>(commandText).data!;
+        expect(
+          command,
+          startsWith("'/native libs/libllama-server.so' --host "),
+        );
+        expect(command, contains('--model /models/test-model/model.gguf'));
+        expect(command, contains('--alias test-model'));
+        expect(command, contains("--mmproj '/models/my projector.gguf'"));
+        expect(command, contains('--embeddings --pooling last'));
+        expect(command, contains('--cache-type-k q8_0 --cache-type-v f16'));
+        expect(command, contains('--api-key preview-api-key'));
+        expect(command, contains('--device HTP1 -ngl'));
+        expect(
+          command.indexOf('--ctx-size 4096'),
+          lessThan(command.lastIndexOf('--ctx-size 16384')),
+        );
+        expect(
+          command,
+          endsWith(
+            "--ctx-size 16384 --chat-template-file '/templates/my template.jinja'",
+          ),
+        );
+        await tester.tap(find.byKey(const Key('server_config_copy_command')));
+        await tester.pumpAndSettle();
+        expect(copied, command);
+        expect(find.text('启动命令已复制'), findsOneWidget);
+        await tester.tap(find.text('关闭').last);
+        await tester.pumpAndSettle();
+
+        await configProvider.updateCustomArgs('--value "unfinished');
+        await tester.tap(preview);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('server_config_command_dialog')),
+          findsNothing,
+        );
+        expect(find.text('请补全未闭合的单引号或双引号。'), findsWidgets);
+        expect(serverService.startCalls, 0);
+        expect(serverProvider.selectedModelId, 'test-model');
+        expect(serverProvider.activeModelId, isNull);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
     testWidgets('restores defaults only after confirmation', (tester) async {
       SharedPreferences.setMockInitialValues(<String, Object>{
         ServerPrefsKeys.listenMode: ServerListenMode.allInterfaces.name,
@@ -802,9 +958,10 @@ class _FakeLlamaServerService implements LlamaServerService {
 }
 
 class _FixedModelStoragePaths extends LocalModelRepository {
-  _FixedModelStoragePaths(this.modelsDirectoryPath);
+  _FixedModelStoragePaths(this.modelsDirectoryPath, {this.mmprojFilePath});
 
   final String modelsDirectoryPath;
+  final String? mmprojFilePath;
 
   @override
   Future<List<ModelDescriptor>> listModels() async => <ModelDescriptor>[
@@ -814,7 +971,13 @@ class _FixedModelStoragePaths extends LocalModelRepository {
       sizeBytes: 1,
       storedDirectoryPath: '$modelsDirectoryPath/test-model',
       storedFilePath: '$modelsDirectoryPath/test-model/model.gguf',
+      mmprojFilePath: mmprojFilePath,
       importedAt: DateTime(2026),
     ),
   ];
+}
+
+class _FixedNativeLibraryDirService extends NativeLibraryDirService {
+  @override
+  Future<String> getNativeLibraryDir() async => '/native libs';
 }

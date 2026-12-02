@@ -2,13 +2,18 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:mnn_engine/mnn_engine.dart';
+import 'package:servllama/core/errors/model_operation_exception.dart';
 import 'package:servllama/core/logging/app_logger.dart';
 import 'package:servllama/core/models/llama_cpp_backend.dart';
+import 'package:servllama/core/models/model_descriptor.dart';
 import 'package:servllama/core/models/server_launch_settings.dart';
+import 'package:servllama/core/repositories/local_model_repository.dart';
 import 'package:servllama/core/services/app_l10n_service.dart';
 import 'package:servllama/core/services/engines/mnn_backend_service.dart';
 import 'package:servllama/core/services/llama_cpp_device_probe_service.dart';
+import 'package:servllama/core/services/native_library_dir_service.dart';
 import 'package:servllama/core/services/server_custom_args_parser.dart';
+import 'package:servllama/core/services/server_launch_args_builder.dart';
 import 'package:servllama/core/services/server_launch_settings_loader.dart';
 import 'package:servllama/core/storage/kv_storage.dart';
 
@@ -18,7 +23,12 @@ class ServerConfigProvider extends ChangeNotifier {
     KvStorage? kvStorage,
     MnnBackendService? mnnBackendService,
     LlamaCppDeviceProbeService? llamaCppDeviceProbeService,
+    LocalModelRepository? modelRepository,
+    NativeLibraryDirService? nativeLibraryDirService,
   }) : _mnnBackendService = mnnBackendService ?? MnnBackendService(),
+       _modelRepository = modelRepository ?? LocalModelRepository(),
+       _nativeLibraryDirService =
+           nativeLibraryDirService ?? NativeLibraryDirService(),
        _llamaCppDeviceProbeService =
            llamaCppDeviceProbeService ?? LlamaCppDeviceProbeService(),
        _settingsLoader =
@@ -30,6 +40,8 @@ class ServerConfigProvider extends ChangeNotifier {
   final ServerLaunchSettingsLoader _settingsLoader;
   final MnnBackendService _mnnBackendService;
   final LlamaCppDeviceProbeService _llamaCppDeviceProbeService;
+  final LocalModelRepository _modelRepository;
+  final NativeLibraryDirService _nativeLibraryDirService;
   StreamSubscription<MnnBackend?>? _mnnBackendSubscription;
   List<MnnBackendCapability> _mnnCapabilities = const [];
   MnnBackend? _activeMnnBackend;
@@ -261,6 +273,44 @@ class ServerConfigProvider extends ChangeNotifier {
 
   Future<void> updateCustomArgs(String value) {
     return _apply(_settings.copyWith(customArgs: value));
+  }
+
+  /// Builds a preview from current edits without starting or probing a process.
+  Future<String> buildLlamaCppCommandPreview(String? modelId) async {
+    final settings = _settings;
+    final probe = _llamaCppProbe;
+    final selectedBackend = ServerLaunchSettings.llamaCppBackendFromStorage(
+      settings.llamaCppBackend.name,
+    );
+    final backend = _llamaCppBackendsResolved
+        ? probe.resolve(selectedBackend)
+        : selectedBackend;
+    // Report incomplete drafts before looking up model/platform information.
+    const ServerCustomArgsParser().parse(settings.customArgs);
+    ModelDescriptor? model;
+    if (modelId != null) {
+      model = (await _modelRepository.listModels())
+          .where((model) => model.modelName == modelId)
+          .firstOrNull;
+      if (model == null) {
+        throw const ModelOperationException(
+          ModelOperationErrorCode.modelNotFound,
+        );
+      }
+    }
+    final nativeDir = await _nativeLibraryDirService.getNativeLibraryDir();
+    final arguments = const ServerLaunchArgsBuilder().build(
+      settings,
+      modelPath: model?.storedFilePath ?? '<model-path>',
+      modelAlias: model?.modelName ?? '<model-name>',
+      mmprojPath: model?.activeMmprojFilePath,
+      offloadBackend: backend,
+      offloadDeviceName: probe.deviceNameFor(backend),
+    );
+    return ServerLaunchArgsBuilder.formatCommand(
+      '$nativeDir/libllama-server.so',
+      arguments,
+    );
   }
 
   Future<void> updateLogEnabled(bool value) {

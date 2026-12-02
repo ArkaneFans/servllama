@@ -5,6 +5,15 @@ import 'package:servllama/core/services/server_custom_args_parser.dart';
 class ServerLaunchArgsBuilder {
   const ServerLaunchArgsBuilder();
 
+  /// Formats argv for display/copy while preserving spaces and literal quotes.
+  static String formatCommand(String executable, List<String> arguments) {
+    final plainArgument = RegExp(r'^[a-zA-Z0-9_./:@%+=,-]+$');
+    String quote(String value) => plainArgument.hasMatch(value)
+        ? value
+        : "'${value.replaceAll("'", r"'\''")}'";
+    return [executable, ...arguments].map(quote).join(' ');
+  }
+
   List<String> build(
     ServerLaunchSettings settings, {
     required String modelPath,

@@ -6,10 +6,12 @@ import 'package:servllama/core/models/server_launch_settings.dart';
 import 'package:provider/provider.dart';
 import 'package:servllama/core/providers/server_config_provider.dart';
 import 'package:servllama/core/providers/engine_runtime_provider.dart';
+import 'package:servllama/core/services/server_custom_args_parser.dart';
 import 'package:servllama/features/server/widgets/llama_cpp_backend_settings.dart';
 import 'package:servllama/features/server/widgets/mnn_backend_settings.dart';
 import 'package:servllama/shared/l10n/runtime_labels.dart';
 import 'package:servllama/shared/widgets/app_message.dart';
+import 'package:servllama/shared/widgets/async_action.dart';
 import 'package:servllama/shared/widgets/outlined_text_setting.dart';
 import 'package:servllama/shared/widgets/segmented_setting.dart';
 import 'package:servllama/shared/widgets/settings_section.dart';
@@ -54,6 +56,8 @@ class _ServerConfigView extends StatefulWidget {
 }
 
 class _ServerConfigViewState extends State<_ServerConfigView> {
+  bool _previewingCommand = false;
+
   @override
   void initState() {
     super.initState();
@@ -416,51 +420,81 @@ class _ServerConfigViewState extends State<_ServerConfigView> {
                               title: l10n.serverConfigSectionStartup,
                               child: SettingsTileList(
                                 children: [
-                                  OutlinedTextSetting(
-                                    key: const Key('server_config_custom_args'),
-                                    label: l10n.serverConfigCustomArgs,
-                                    descriptionWidget: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          l10n.serverConfigCustomArgsDescription,
+                                  Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      OutlinedTextSetting(
+                                        key: const Key(
+                                          'server_config_custom_args',
                                         ),
-                                        TextButton.icon(
-                                          key: const Key(
-                                            'server_config_custom_args_docs',
-                                          ),
-                                          style: TextButton.styleFrom(
-                                            padding: EdgeInsets.zero,
-                                            alignment: Alignment.centerLeft,
-                                            textStyle: Theme.of(
-                                              context,
-                                            ).textTheme.bodySmall,
-                                          ),
-                                          onPressed: _openServerDocs,
-                                          icon: const Icon(
-                                            Icons.open_in_new,
-                                            size: 16,
-                                          ),
-                                          label: Text(
-                                            l10n.serverConfigCustomArgsDocs,
-                                          ),
+                                        label: l10n.serverConfigCustomArgs,
+                                        descriptionWidget: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              l10n.serverConfigCustomArgsDescription,
+                                            ),
+                                            TextButton.icon(
+                                              key: const Key(
+                                                'server_config_custom_args_docs',
+                                              ),
+                                              style: TextButton.styleFrom(
+                                                padding: EdgeInsets.zero,
+                                                alignment: Alignment.centerLeft,
+                                                textStyle: Theme.of(
+                                                  context,
+                                                ).textTheme.bodySmall,
+                                              ),
+                                              onPressed: _openServerDocs,
+                                              icon: const Icon(
+                                                Icons.open_in_new,
+                                                size: 16,
+                                              ),
+                                              label: Text(
+                                                l10n.serverConfigCustomArgsDocs,
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                      ],
-                                    ),
-                                    hintText: l10n.serverConfigCustomArgsHint,
-                                    value: provider.customArgs,
-                                    keyboardType: TextInputType.multiline,
-                                    minLines: 3,
-                                    maxLines: 6,
-                                    autocorrect: false,
-                                    errorText: customArgsError == null
-                                        ? null
-                                        : RuntimeLabels.serverCustomArgsError(
-                                            l10n,
-                                            customArgsError,
-                                          ),
-                                    onChanged: provider.updateCustomArgs,
+                                        hintText:
+                                            l10n.serverConfigCustomArgsHint,
+                                        value: provider.customArgs,
+                                        keyboardType: TextInputType.multiline,
+                                        minLines: 3,
+                                        maxLines: 6,
+                                        autocorrect: false,
+                                        errorText: customArgsError == null
+                                            ? null
+                                            : RuntimeLabels.serverCustomArgsError(
+                                                l10n,
+                                                customArgsError,
+                                              ),
+                                        onChanged: provider.updateCustomArgs,
+                                      ),
+                                      const SizedBox(height: 12),
+                                      OutlinedButton.icon(
+                                        key: const Key(
+                                          'server_config_preview_command',
+                                        ),
+                                        onPressed: _previewingCommand
+                                            ? null
+                                            : _showLaunchCommand,
+                                        icon: _previewingCommand
+                                            ? const SizedBox.square(
+                                                dimension: 18,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                    ),
+                                              )
+                                            : const Icon(Icons.terminal),
+                                        label: Text(
+                                          l10n.serverConfigPreviewCommand,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
@@ -521,6 +555,83 @@ class _ServerConfigViewState extends State<_ServerConfigView> {
       return;
     }
     await _syncEndpoint(context);
+  }
+
+  Future<void> _showLaunchCommand() async {
+    final provider = context.read<ServerConfigProvider>();
+    final modelId = context.read<EngineRuntimeProvider>().selectedModelId;
+    setState(() => _previewingCommand = true);
+    try {
+      final command = await provider.buildLlamaCppCommandPreview(modelId);
+      if (!mounted) return;
+      setState(() => _previewingCommand = false);
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) {
+          final l10n = dialogContext.l10n;
+          return AlertDialog(
+            key: const Key('server_config_command_dialog'),
+            title: Text(l10n.serverConfigCommandTitle),
+            scrollable: true,
+            content: SizedBox(
+              width: 560,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l10n.serverConfigCommandDescription),
+                  const SizedBox(height: 16),
+                  SelectableText(
+                    command,
+                    key: const Key('server_config_command_text'),
+                    style: Theme.of(
+                      dialogContext,
+                    ).textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(l10n.commonClose),
+              ),
+              FilledButton.icon(
+                key: const Key('server_config_copy_command'),
+                onPressed: () => runUiAction(dialogContext, () async {
+                  await Clipboard.setData(ClipboardData(text: command));
+                  if (dialogContext.mounted) {
+                    AppMessage.show(
+                      dialogContext,
+                      l10n.serverConfigCommandCopied,
+                    );
+                  }
+                }),
+                icon: const Icon(Icons.copy_outlined),
+                label: Text(l10n.serverConfigCopyCommand),
+              ),
+            ],
+          );
+        },
+      );
+    } on ServerCustomArgsException catch (error) {
+      if (mounted) {
+        AppMessage.show(
+          context,
+          RuntimeLabels.serverCustomArgsError(context.l10n, error),
+          tone: AppMessageTone.error,
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        AppMessage.show(
+          context,
+          context.l10n.serverConfigCommandPreviewFailed,
+          tone: AppMessageTone.error,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _previewingCommand = false);
+    }
   }
 
   Future<void> _openServerDocs() async {

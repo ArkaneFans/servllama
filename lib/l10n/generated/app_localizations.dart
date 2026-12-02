@@ -1184,6 +1184,42 @@ abstract class AppLocalizations {
   /// **'Could not open the parameter documentation. Please try again.'**
   String get serverConfigCustomArgsDocsOpenFailed;
 
+  /// No description provided for @serverConfigPreviewCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'View startup command'**
+  String get serverConfigPreviewCommand;
+
+  /// No description provided for @serverConfigCommandTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'llama-server startup command'**
+  String get serverConfigCommandTitle;
+
+  /// No description provided for @serverConfigCommandDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Generated from the current settings and selected model'**
+  String get serverConfigCommandDescription;
+
+  /// No description provided for @serverConfigCopyCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy command'**
+  String get serverConfigCopyCommand;
+
+  /// No description provided for @serverConfigCommandCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Startup command copied'**
+  String get serverConfigCommandCopied;
+
+  /// No description provided for @serverConfigCommandPreviewFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not generate the startup command. Check the selected model and settings.'**
+  String get serverConfigCommandPreviewFailed;
+
   /// No description provided for @serverConfigCustomArgsHint.
   ///
   /// In en, this message translates to:

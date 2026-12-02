@@ -51,6 +51,17 @@ The field description explains overriding, model/network restrictions and input
 syntax, warns about invalid arguments, and links to the upstream
 [server parameter documentation](https://github.com/ggml-org/llama.cpp/tree/master/tools/server).
 
+Below the field, **View startup command** opens a scrollable dialog with the
+current configuration and selected model's next-start command, plus a copy
+button. The provider reuses `ServerLaunchArgsBuilder`, the GGUF repository and
+the current backend probe result; previewing does not launch/probe a process,
+change model selection or restart serving. The executable path, model, active
+mmproj, page options and appended custom arguments retain their order. Values
+are quoted for copying, and the dialog uses the complete values without log
+redaction or truncation. With no selected model, model path/name placeholders
+are shown; a missing selected model or malformed custom input reports an error.
+Actual startup still refreshes device availability before resolving offload.
+
 `ServerCustomArgsParser` splits spaces/newlines, single/double quotes, escaped
 characters and backslash-newline continuations into argv. Single quotes keep
 backslashes literal; double quotes preserve ordinary backslashes. No shell is
@@ -75,7 +86,13 @@ launch, including starts from chat/model selection; invalid input produces a
 typed runtime error before the model process starts. Model switching and MNN
 serving keep their existing lifecycle and configuration behavior.
 
-Startup diagnostics record argument counts rather than the raw command.
+Startup diagnostics record argument counts and a `Command:` info log before
+starting the process. The command joins the executable path and all final
+arguments with spaces, preserving their order, including custom arguments.
+It uses the ordinary `AppLogger` path with credential redaction and the
+8192-character message limit in the log page, persisted logs and restored
+history. This display does not change argv or invoke a shell.
+
 Process-launch failures record exception type/OS error metadata. A per-process
 log redactor masks supplied credentials, file paths and inline template/grammar
 values if native output echoes them, while retaining ordinary native errors.
