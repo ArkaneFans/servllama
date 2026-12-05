@@ -1,0 +1,490 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "repository": "https://github.com/ggml-org/llama.cpp",
+    "commit": "b1b770d90d94cad9e9ea5b993bdbc383a522fb28",
+    "version": "v1.0.0+servllama-jni.1",
+    "jniAbi": 2,
+    "patch": "patches/llama.cpp/0002-servllama-jni-server.patch",
+    "supportDirectory": "patches/llama.cpp/jni"
+  },
+  "build": {
+    "abi": "arm64-v8a",
+    "minSdk": 28,
+    "ndk": "27.3.13750724",
+    "stl": "c++_static",
+    "pageSize": 16384,
+    "flags": {
+      "ANDROID_ABI": "arm64-v8a",
+      "ANDROID_PLATFORM": "android-28",
+      "ANDROID_STL": "c++_static",
+      "ANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES": "ON",
+      "GGML_ACCELERATE": "ON",
+      "GGML_ALL_WARNINGS_3RD_PARTY": "OFF",
+      "GGML_AMX_BF16": "OFF",
+      "GGML_AMX_INT8": "OFF",
+      "GGML_AMX_TILE": "OFF",
+      "GGML_AVX": "OFF",
+      "GGML_AVX2": "OFF",
+      "GGML_AVX512": "OFF",
+      "GGML_AVX512_BF16": "OFF",
+      "GGML_AVX512_VBMI": "OFF",
+      "GGML_AVX512_VNNI": "OFF",
+      "GGML_AVX_VNNI": "OFF",
+      "GGML_BACKEND_DL": "ON",
+      "GGML_BLAS": "OFF",
+      "GGML_BLAS_VENDOR": "Generic",
+      "GGML_BMI2": "OFF",
+      "GGML_BUILD_EXAMPLES": "OFF",
+      "GGML_BUILD_TESTS": "OFF",
+      "GGML_CCACHE": "ON",
+      "GGML_CCACHE_FOUND": "GGML_CCACHE_FOUND-NOTFOUND",
+      "GGML_CPU": "ON",
+      "GGML_CPU_ALL_VARIANTS": "ON",
+      "GGML_CPU_ARM_ARCH": "",
+      "GGML_CPU_HBM": "OFF",
+      "GGML_CPU_KLEIDIAI": "OFF",
+      "GGML_CPU_POWERPC_CPUTYPE": "",
+      "GGML_CPU_REPACK": "ON",
+      "GGML_CUDA": "OFF",
+      "GGML_CUDA_CCCL_VERSION": "",
+      "GGML_CUDA_COMPRESSION_MODE": "size",
+      "GGML_CUDA_FA": "ON",
+      "GGML_CUDA_FA_ALL_QUANTS": "OFF",
+      "GGML_CUDA_FA_QUANTS": "q4_0-q4_0;q8_0-q8_0;f16-f16;bf16-bf16;f8_e4m3-f8_e4m3",
+      "GGML_CUDA_FORCE_CUBLAS": "OFF",
+      "GGML_CUDA_FORCE_MMQ": "OFF",
+      "GGML_CUDA_GRAPHS": "ON",
+      "GGML_CUDA_NCCL": "ON",
+      "GGML_CUDA_NO_PEER_COPY": "OFF",
+      "GGML_CUDA_NO_VMM": "OFF",
+      "GGML_ET": "OFF",
+      "GGML_ET_SYSEMU": "OFF",
+      "GGML_F16C": "OFF",
+      "GGML_FMA": "OFF",
+      "GGML_GPROF": "OFF",
+      "GGML_HEXAGON": "OFF",
+      "GGML_HIP": "OFF",
+      "GGML_HIP_EXPORT_METRICS": "OFF",
+      "GGML_HIP_GRAPHS": "ON",
+      "GGML_HIP_MMQ_MFMA": "ON",
+      "GGML_HIP_NO_VMM": "ON",
+      "GGML_HIP_RCCL": "OFF",
+      "GGML_LASX": "ON",
+      "GGML_LSX": "ON",
+      "GGML_LTO": "OFF",
+      "GGML_METAL": "OFF",
+      "GGML_METAL_EMBED_LIBRARY": "OFF",
+      "GGML_METAL_MACOSX_VERSION_MIN": "",
+      "GGML_METAL_NDEBUG": "OFF",
+      "GGML_METAL_SHADER_DEBUG": "OFF",
+      "GGML_METAL_STD": "",
+      "GGML_METAL_TARGET_OS": "macos",
+      "GGML_MUSA": "OFF",
+      "GGML_MUSA_GRAPHS": "OFF",
+      "GGML_MUSA_MUDNN_COPY": "OFF",
+      "GGML_NATIVE": "OFF",
+      "GGML_OPENCL": "OFF",
+      "GGML_OPENCL_EMBED_KERNELS": "ON",
+      "GGML_OPENCL_PROFILING": "OFF",
+      "GGML_OPENCL_TARGET_VERSION": "300",
+      "GGML_OPENCL_USE_ADRENO_KERNELS": "ON",
+      "GGML_OPENMP": "OFF",
+      "GGML_OPENMP_FETCH": "OFF",
+      "GGML_OPENVINO": "OFF",
+      "GGML_RPC": "OFF",
+      "GGML_RVV": "ON",
+      "GGML_RV_ZFH": "ON",
+      "GGML_RV_ZICBOP": "ON",
+      "GGML_RV_ZIHINTPAUSE": "ON",
+      "GGML_RV_ZVFBFWMA": "OFF",
+      "GGML_RV_ZVFH": "ON",
+      "GGML_SANITIZE_ADDRESS": "OFF",
+      "GGML_SANITIZE_THREAD": "OFF",
+      "GGML_SANITIZE_UNDEFINED": "OFF",
+      "GGML_SCCACHE_FOUND": "GGML_SCCACHE_FOUND-NOTFOUND",
+      "GGML_SCHED_MAX_COPIES": "4",
+      "GGML_SCHED_NO_REALLOC": "OFF",
+      "GGML_SSE42": "OFF",
+      "GGML_STATIC": "OFF",
+      "GGML_SYCL": "OFF",
+      "GGML_SYCL_DEVICE_ARCH": "",
+      "GGML_SYCL_DNN": "ON",
+      "GGML_SYCL_F16": "OFF",
+      "GGML_SYCL_GRAPH": "ON",
+      "GGML_SYCL_HOST_MEM_FALLBACK": "ON",
+      "GGML_SYCL_SUPPORT_LEVEL_ZERO_API": "ON",
+      "GGML_SYCL_SUPPORT_XMX": "ON",
+      "GGML_SYCL_TARGET": "INTEL",
+      "GGML_SYSTEM_ARCH": "ARM",
+      "GGML_VIRTGPU": "OFF",
+      "GGML_VIRTGPU_BACKEND": "OFF",
+      "GGML_VULKAN": "OFF",
+      "GGML_VULKAN_CHECK_RESULTS": "OFF",
+      "GGML_VULKAN_DEBUG": "OFF",
+      "GGML_VULKAN_MEMORY_DEBUG": "OFF",
+      "GGML_VULKAN_RUN_TESTS": "OFF",
+      "GGML_VULKAN_SHADERS_GEN_TOOLCHAIN": "",
+      "GGML_VULKAN_SHADER_DEBUG_INFO": "OFF",
+      "GGML_VULKAN_VALIDATE": "OFF",
+      "GGML_VXE": "OFF",
+      "GGML_WEBGPU": "OFF",
+      "GGML_WEBGPU_DEBUG": "OFF",
+      "GGML_WEBGPU_JSPI": "ON",
+      "GGML_XTHEADVECTOR": "OFF",
+      "GGML_ZDNN": "OFF",
+      "GGML_ZENDNN": "OFF",
+      "LLAMA_ALL_WARNINGS": "ON",
+      "LLAMA_ALL_WARNINGS_3RD_PARTY": "OFF",
+      "LLAMA_BUILD_APP": "OFF",
+      "LLAMA_BUILD_COMMON": "ON",
+      "LLAMA_BUILD_EXAMPLES": "OFF",
+      "LLAMA_BUILD_IS_DEV": "ON",
+      "LLAMA_BUILD_MTMD": "OFF",
+      "LLAMA_BUILD_SERVER": "ON",
+      "LLAMA_BUILD_TESTS": "OFF",
+      "LLAMA_BUILD_TOOLS": "ON",
+      "LLAMA_BUILD_UI": "OFF",
+      "LLAMA_CONNECT": "OFF",
+      "LLAMA_FATAL_WARNINGS": "OFF",
+      "LLAMA_LLGUIDANCE": "OFF",
+      "LLAMA_OPENSSL": "OFF",
+      "LLAMA_SANITIZE_ADDRESS": "OFF",
+      "LLAMA_SANITIZE_THREAD": "OFF",
+      "LLAMA_SANITIZE_UNDEFINED": "OFF",
+      "LLAMA_SUBPROCESS": "OFF",
+      "LLAMA_TESTS_INSTALL": "ON",
+      "LLAMA_TOOLS_INSTALL": "ON",
+      "LLAMA_UI_GZIP": "ON",
+      "LLAMA_UI_HF_BUCKET": "ggml-org/llama-ui",
+      "LLAMA_USE_PREBUILT_UI": "OFF",
+      "LLAMA_USE_SYSTEM_GGML": "OFF",
+      "LLAMA_WASM_MEM64": "ON",
+      "GGML_AVAILABLE_BACKENDS": "ggml-cpu-android_armv8.0_1;ggml-cpu-android_armv8.2_1;ggml-cpu-android_armv8.2_2;ggml-cpu-android_armv8.6_1;ggml-cpu-android_armv9.0_1;ggml-cpu-android_armv9.2_1;ggml-cpu-android_armv9.2_2",
+      "GGML_COMPILER_SUPPORTS_FP16_FORMAT_I3E": "",
+      "GGML_CUDA_COMPRESSION_MODE-STRINGS": "none;speed;balance;size",
+      "GGML_OPENMP_ENABLED": "OFF"
+    },
+    "webUi": {
+      "sourceCommit": "b1b770d90d94cad9e9ea5b993bdbc383a522fb28",
+      "node": "v22.21.0",
+      "npm": "10.9.4",
+      "packageLockSha256": "240e37ff331d9e67f1d8d01f7178c31c541b82bdf0629622662eb49f1d641553",
+      "assetCount": 70,
+      "assetTreeSha256": "52097f71d761d6ad0d99f8175650e5704602dbd5601c53429e1be53deb3ac268",
+      "svelteVersion": "1796308565434"
+    }
+  },
+  "inputs": [
+    {
+      "path": "patches/llama.cpp/0002-servllama-jni-server.patch",
+      "sha256": "5a83aa1c0fdbcb4802324e696668c8b97105e9aa974879e9819ecab0d6749e1d"
+    },
+    {
+      "path": "patches/llama.cpp/build_jni_host_android.sh",
+      "sha256": "8b1b76ad06a31aa544cab66243234b15dddc4ed6565c009500c75cd7889ec2ab"
+    },
+    {
+      "path": "patches/llama.cpp/build_snapdragon_android.sh",
+      "sha256": "6595b8fe82589ebbd7cd603dd5fc372d5c8d3d6f3594e54cbf9b722ec049de79"
+    },
+    {
+      "path": "patches/llama.cpp/CMakeUserPresets.servllama.json",
+      "sha256": "bbe611ac7cdea16d8405e09626056e247b1fd4b9fc6bf5f85ea0af9f84ac004a"
+    },
+    {
+      "path": "patches/llama.cpp/package_jni_libs.py",
+      "sha256": "bb82db5deb4e6ccdc2d95aad37faacf21c4abdd5ad22ab0cd5b048b5fbb7812e"
+    },
+    {
+      "path": "tool/build_llama_ui.py",
+      "sha256": "f89b5a2cbfb8514a9c4b81e40fb892f5020929c780fe42aefea3db2af07559bf"
+    },
+    {
+      "path": "tool/prepare_llama_jni.py",
+      "sha256": "f21c9725b46e142e4740e90d13023c5f7b01dacffcc9bc1f4c1d8a5cd6c32d4d"
+    },
+    {
+      "path": "tool/write_llama_native_manifest.py",
+      "sha256": "99361d7dd48d2e9c61b60789019515b46b1aceed0e002246026c5085d68f8f27"
+    },
+    {
+      "path": "patches/llama.cpp/jni/servllama-jni-control.h",
+      "sha256": "480711f266a538b3c9ea22e01cbdf79336e23c86c251cf80548d60529598614e"
+    },
+    {
+      "path": "patches/llama.cpp/jni/servllama-jni-log.h",
+      "sha256": "345a258ab2fd30bde396b8311d344f888219e0d842298ad3a067c4c9bc0ebe5d"
+    },
+    {
+      "path": "patches/llama.cpp/jni/servllama-jni.h",
+      "sha256": "e249e80402cef04207f4700c46b3393d33e324adb38136b2580293ed162af1b1"
+    }
+  ],
+  "accelerators": {
+    "provenance": "retained",
+    "bundleVersion": "v1.0.0",
+    "hostBuildCommit": "b1b770d90d94cad9e9ea5b993bdbc383a522fb28",
+    "origin": "Existing ServLlama arm64 bundle",
+    "acceleratorToolchain": "Not recorded by the original bundle; these files are retained byte-for-byte"
+  },
+  "libraries": [
+    {
+      "name": "libggml-base.so",
+      "bytes": 1180912,
+      "sha256": "d1c5b52d4d99ea7ef7d7dc7ca1b6b56abcb78977b4d930d78e07a506f75162ca",
+      "provenance": "rebuilt-host",
+      "needed": [
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    },
+    {
+      "name": "libggml-cpu-android_armv8.0_1.so",
+      "bytes": 862296,
+      "sha256": "c95b4ab52f6b8bd8fd3d988f2ab192f8e368c4302c183aebcf79e7eea19d4c95",
+      "provenance": "rebuilt-host",
+      "needed": [
+        "libggml-base.so",
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    },
+    {
+      "name": "libggml-cpu-android_armv8.2_1.so",
+      "bytes": 886112,
+      "sha256": "596f5840cdb76ce0ac921fd1388b8c31d6067a112f4ebd92c13346136ecdf78a",
+      "provenance": "rebuilt-host",
+      "needed": [
+        "libggml-base.so",
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    },
+    {
+      "name": "libggml-cpu-android_armv8.2_2.so",
+      "bytes": 882608,
+      "sha256": "7ff4b6e86c1023e0357260c23ac50fc9ba4d140bf462d9e7795ac2bffa049977",
+      "provenance": "rebuilt-host",
+      "needed": [
+        "libggml-base.so",
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    },
+    {
+      "name": "libggml-cpu-android_armv8.6_1.so",
+      "bytes": 895360,
+      "sha256": "1496dd11892cc485d1c3c3533e2aeba2ff87b57e20947cab324d5e85d8acb549",
+      "provenance": "rebuilt-host",
+      "needed": [
+        "libggml-base.so",
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    },
+    {
+      "name": "libggml-cpu-android_armv9.0_1.so",
+      "bytes": 916016,
+      "sha256": "598d805770664436e1631c869c8e1b2b12446917ebdb4146991a1c1b095be7b4",
+      "provenance": "rebuilt-host",
+      "needed": [
+        "libggml-base.so",
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    },
+    {
+      "name": "libggml-cpu-android_armv9.2_1.so",
+      "bytes": 916016,
+      "sha256": "c4dbb9add44f751ea93bc35184d688120286622b451aa9d090e6099d12f2ca34",
+      "provenance": "rebuilt-host",
+      "needed": [
+        "libggml-base.so",
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    },
+    {
+      "name": "libggml-cpu-android_armv9.2_2.so",
+      "bytes": 916016,
+      "sha256": "4d247f1a124a876e81488d68804087eb4a44ba8af6fb6c8fdc4f5b99b592ee0e",
+      "provenance": "rebuilt-host",
+      "needed": [
+        "libggml-base.so",
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    },
+    {
+      "name": "libggml-hexagon.so",
+      "bytes": 1095936,
+      "sha256": "ec75739a1603bd5ee3d496890b1df4b5fa82206431b8318715b2137438470a52",
+      "provenance": "retained-accelerator",
+      "needed": [
+        "liblog.so",
+        "libdl.so",
+        "libggml-base.so",
+        "libm.so",
+        "libc.so"
+      ]
+    },
+    {
+      "name": "libggml-htp-v73.so",
+      "bytes": 969864,
+      "sha256": "3908630b9000517dd5689b21108ff9d2f989b77b36ea0936cc454df5304b0f81",
+      "provenance": "retained-accelerator",
+      "needed": [
+        "libc.so",
+        "libgcc.so"
+      ]
+    },
+    {
+      "name": "libggml-htp-v75.so",
+      "bytes": 969864,
+      "sha256": "427837e47d80995dff39eb0e5ac9e73b83b1b42dc73f314aea0742fd0c3e2b5f",
+      "provenance": "retained-accelerator",
+      "needed": [
+        "libc.so",
+        "libgcc.so"
+      ]
+    },
+    {
+      "name": "libggml-htp-v79.so",
+      "bytes": 990440,
+      "sha256": "7f5dbc59a4b41dd0a3889a9e96360d7f2ec4ef513d7a78b8730fe29ae2d680c7",
+      "provenance": "retained-accelerator",
+      "needed": [
+        "libc.so",
+        "libgcc.so"
+      ]
+    },
+    {
+      "name": "libggml-htp-v81.so",
+      "bytes": 1002792,
+      "sha256": "74fa46e82308fcc41cde4ca9ffcc76feb16fff844ea041920bb1df1ed8bbe450",
+      "provenance": "retained-accelerator",
+      "needed": [
+        "libc.so",
+        "libgcc.so"
+      ]
+    },
+    {
+      "name": "libggml-htp-v85.so",
+      "bytes": 1002792,
+      "sha256": "69c8cc814461b7fc1c3ace7770c161fe5d3e0e96b0d5c6a3c4999ac1b1d01569",
+      "provenance": "retained-accelerator",
+      "needed": [
+        "libc.so",
+        "libgcc.so"
+      ]
+    },
+    {
+      "name": "libggml-opencl.so",
+      "bytes": 4697576,
+      "sha256": "1dad70704d0ff6af0d6962dd3baa8162e9ba96855d9a12b2ce409c5a6f6dd151",
+      "provenance": "retained-accelerator",
+      "needed": [
+        "libggml-base.so",
+        "libOpenCL.so",
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    },
+    {
+      "name": "libggml.so",
+      "bytes": 123336,
+      "sha256": "257f0dd1b148ec2bc88d3c7ebab455701fffbc255b36143969f27b2c69eaee62",
+      "provenance": "rebuilt-host",
+      "needed": [
+        "libggml-base.so",
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    },
+    {
+      "name": "libllama-common.so",
+      "bytes": 4778088,
+      "sha256": "d3edaff2a3fc1e62dcf9f9fe7be5358aaaa6a327e2e319357ca07e5c12116cb2",
+      "provenance": "rebuilt-host",
+      "needed": [
+        "libllama.so",
+        "libggml.so",
+        "libggml-base.so",
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    },
+    {
+      "name": "libllama-server-impl.so",
+      "bytes": 6828856,
+      "sha256": "b878cf90f6927c28efbc24e983f32bcade01339f5d1183814064e39a2c4ee954",
+      "provenance": "rebuilt-host",
+      "needed": [
+        "libllama-common.so",
+        "libmtmd.so",
+        "libllama.so",
+        "libggml.so",
+        "libggml-base.so",
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    },
+    {
+      "name": "libllama-server.so",
+      "bytes": 4496,
+      "sha256": "b4e1ec83121f96317ffa0eea86602b1a3ca7333c5b50399df14bf242acf7ca9d",
+      "provenance": "rebuilt-host",
+      "needed": [
+        "libllama-server-impl.so",
+        "libllama-common.so",
+        "libmtmd.so",
+        "libllama.so",
+        "libggml.so",
+        "libggml-base.so",
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    },
+    {
+      "name": "libllama.so",
+      "bytes": 4708024,
+      "sha256": "cb0472cda67b623e756ef8f412b19159a252a0b085ecbf47e01b35c0fbfae759",
+      "provenance": "rebuilt-host",
+      "needed": [
+        "libggml.so",
+        "libggml-base.so",
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    },
+    {
+      "name": "libmtmd.so",
+      "bytes": 1687488,
+      "sha256": "c44a9f1e729859fc41fba61712ec68cb8ae956f3a08078112008692ff1dceccf",
+      "provenance": "rebuilt-host",
+      "needed": [
+        "libllama.so",
+        "libggml.so",
+        "libggml-base.so",
+        "libm.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    }
+  ]
+}

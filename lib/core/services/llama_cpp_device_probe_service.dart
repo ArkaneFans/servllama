@@ -1,38 +1,23 @@
-import 'dart:io';
-
+import 'package:flutter/services.dart';
 import 'package:servllama/core/logging/app_logger.dart';
 import 'package:servllama/core/models/llama_cpp_backend.dart';
-import 'package:servllama/core/services/llama_server_environment.dart';
-import 'package:servllama/core/services/native_library_dir_service.dart';
+import 'package:servllama/core/services/llama_server_native_client.dart';
 
 class LlamaCppDeviceProbeService {
   LlamaCppDeviceProbeService({
-    NativeLibraryDirService? nativeLibraryDirService,
+    LlamaServerNativeClient? nativeClient,
     AppLogger? logger,
-    Future<ProcessResult> Function(
-      String executable,
-      List<String> arguments,
-      Map<String, String> environment,
-    )?
-    runner,
+    Future<String> Function()? runner,
     LlamaCppDeviceProbeResult Function()? resultOverride,
-  }) : _nativeLibraryDirService =
-           nativeLibraryDirService ?? NativeLibraryDirService(),
-       _logger = logger ?? AppLogger.instance,
-       _runner = runner ?? _runProcess,
+  }) : _logger = logger ?? AppLogger.instance,
+       _runner =
+           runner ?? (nativeClient ?? LlamaServerNativeClient.instance).probe,
        _resultOverride = resultOverride;
 
-  static const String _binaryFileName = 'libllama-server.so';
   static const Duration _timeout = Duration(seconds: 20);
 
-  final NativeLibraryDirService _nativeLibraryDirService;
   final AppLogger _logger;
-  final Future<ProcessResult> Function(
-    String executable,
-    List<String> arguments,
-    Map<String, String> environment,
-  )
-  _runner;
+  final Future<String> Function() _runner;
   final LlamaCppDeviceProbeResult Function()? _resultOverride;
 
   LlamaCppDeviceProbeResult? _cached;
@@ -50,57 +35,27 @@ class LlamaCppDeviceProbeService {
       return _cached!;
     }
     try {
-      final nativeLibraryDir = await _nativeLibraryDirService
-          .getNativeLibraryDir();
-      final binaryPath = '$nativeLibraryDir/$_binaryFileName';
-      final result = await _runner(binaryPath, const <String>[
-        '--list-devices',
-      ], llamaServerLibraryEnvironment(nativeLibraryDir)).timeout(_timeout);
-      final output = '${result.stdout}\n${result.stderr}';
+      final output = await _runner().timeout(_timeout);
       _logger.debug(
-        'llama-server --list-devices (exit ${result.exitCode}):\n$output',
+        'llama.cpp JNI device probe:\n$output',
         channel: LogChannel.engine,
         inMemory: true,
       );
-      if (result.exitCode != 0) {
-        _logger.warning(
-          'llama-server --list-devices exited ${result.exitCode}',
-          channel: LogChannel.engine,
-          inMemory: true,
-        );
-        final parsed = parseLlamaCppListDevices(output);
-        _cached = LlamaCppDeviceProbeResult(
-          openclDeviceName: parsed.openclDeviceName,
-          hexagonDeviceName: parsed.hexagonDeviceName,
-          rawOutput: output,
-          error: 'exit ${result.exitCode}',
-        );
-        return _cached!;
-      }
       _cached = parseLlamaCppListDevices(output);
       return _cached!;
     } catch (error) {
-      _logger.warning(
-        'llama-server device probe failed: $error',
+      _logger.event(
+        'llama.jni.probe_failed',
         channel: LogChannel.engine,
-        inMemory: true,
-        error: error,
+        level: LogLevel.warning,
+        fields: AppLogger.errorFields(error),
       );
-      _cached = LlamaCppDeviceProbeResult(error: error.toString());
+      _cached = LlamaCppDeviceProbeResult(
+        error: error is PlatformException
+            ? error.code
+            : error.runtimeType.toString(),
+      );
       return _cached!;
     }
-  }
-
-  static Future<ProcessResult> _runProcess(
-    String executable,
-    List<String> arguments,
-    Map<String, String> environment,
-  ) {
-    return Process.run(
-      executable,
-      arguments,
-      environment: environment,
-      runInShell: false,
-    );
   }
 }

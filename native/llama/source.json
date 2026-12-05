@@ -1,0 +1,8 @@
+{
+  "repository": "https://github.com/ggml-org/llama.cpp",
+  "commit": "b1b770d90d94cad9e9ea5b993bdbc383a522fb28",
+  "version": "v1.0.0+servllama-jni.1",
+  "jniAbi": 2,
+  "patch": "patches/llama.cpp/0002-servllama-jni-server.patch",
+  "supportDirectory": "patches/llama.cpp/jni"
+}

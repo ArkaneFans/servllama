@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:servllama/core/models/engine_runtime_state.dart';
 import 'package:servllama/core/models/inference_engine.dart';
+import 'package:servllama/core/models/llama_cpp_backend.dart';
 import 'package:servllama/core/models/model_descriptor.dart';
 import 'package:servllama/core/models/server_launch_settings.dart';
 import 'package:servllama/core/repositories/local_model_repository.dart';
@@ -13,9 +14,9 @@ import 'package:servllama/core/services/server_custom_args_parser.dart';
 import 'package:servllama/core/services/server_launch_args_builder.dart';
 import 'package:servllama/core/services/server_launch_settings_loader.dart';
 
-/// Runs one model-specific `llama-server` process. Since Android builds do not
-/// support llama.cpp's subprocess router, changing models means replacing the
-/// process with one launched using the new model path.
+/// Owns one model-specific llama-server HTTP runtime: CPU in a subprocess,
+/// OpenCL/Hexagon in the app's JNI worker. Model switches use the same stop/start
+/// flow; Android builds do not use llama.cpp's subprocess router.
 class LlamaCppEngineAdapter implements InferenceEngineAdapter {
   LlamaCppEngineAdapter({
     LlamaServerProcessService? serverService,
@@ -70,13 +71,15 @@ class LlamaCppEngineAdapter implements InferenceEngineAdapter {
       _throwIfCancelled();
       settings ??= await _settingsLoader.load();
       _throwIfCancelled();
-      final probe = await _deviceProbeService.probe(force: true);
-      _throwIfCancelled();
-      final offloadBackend = probe.resolve(
-        ServerLaunchSettings.llamaCppBackendFromStorage(
-          settings.llamaCppBackend.name,
-        ),
+      final selectedBackend = ServerLaunchSettings.llamaCppBackendFromStorage(
+        settings.llamaCppBackend.name,
       );
+      // CPU must not depend on loading JNI or vendor clients, even for probing.
+      final probe = selectedBackend == LlamaCppBackend.cpu
+          ? LlamaCppDeviceProbeResult.cpuOnly
+          : await _deviceProbeService.probe(force: true);
+      _throwIfCancelled();
+      final offloadBackend = probe.resolve(selectedBackend);
 
       final List<String> launchArgs;
       try {
@@ -95,7 +98,10 @@ class LlamaCppEngineAdapter implements InferenceEngineAdapter {
         );
       }
       onPhase(RuntimePhase.startingServer);
-      final started = await _serverService.startServer(args: launchArgs);
+      final started = await _serverService.startServer(
+        args: launchArgs,
+        backend: offloadBackend,
+      );
       _throwIfCancelled();
       if (!started) {
         throw const EngineAdapterException(

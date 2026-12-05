@@ -1,115 +1,78 @@
 # llama.cpp server launch settings
 
-`ServerLaunchSettings` is the existing immutable launch snapshot.
-`ServerLaunchSettingsLoader` reads/writes it through `KvStorage`, and
-`ServerLaunchArgsBuilder` converts it to llama-server arguments. Settings are
-saved immediately and apply on the next server start; editing them does not
-restart a running server.
+`ServerLaunchSettings` is the immutable launch snapshot. `ServerLaunchSettingsLoader`
+persists preferences through `KvStorage`, and `ServerLaunchArgsBuilder` produces argv.
+Settings apply on the next start without restarting a running server. The
+controls below belong to llama.cpp; MNN uses its own configuration.
 
 ## Embeddings
 
-- Embedding controls follow mmap at the end of the Advanced section.
-- **Enable embeddings** defaults to off. Enabling it adds `--embeddings` to
-  support embedding requests, including `/v1/embeddings`. Dedicated GGUF
-  embedding models are recommended for semantic retrieval.
-- Pooling defaults to **model default**: omit `--pooling` so llama.cpp uses model
-  metadata. The explicit choices are `last`, `mean` and `cls`. Pooling is only
-  shown/applied when embeddings are enabled; disabling the toggle preserves the
-  selection.
-- `none` is not compatible with `/v1/embeddings`, and `rank` is for reranking, so
-  neither is offered. If model metadata does not define compatible pooling,
-  select the pooling required by that model.
-- The toggle controls embedding service support. Actual chat and embedding
-  capabilities depend on the model and pooling configuration, so the page does
-  not claim that enabling it prevents chat. Model selection/loading, chat
-  readiness and runtime lifecycle retain their existing behavior.
+The Advanced section ends with **Enable embeddings**, off by default. It adds
+`--embeddings` to support requests such as `/v1/embeddings`. Chat and embedding
+capabilities depend on the model and pooling configuration; model switching
+and chat use the existing runtime flow.
+
+Pooling defaults to model metadata by omitting `--pooling`. Explicit choices
+are `last`, `mean` and `cls`, shown and applied only while embeddings are enabled.
+Disabling the toggle preserves the selection. `none` is incompatible with
+`/v1/embeddings`, and `rank` is for reranking, so neither is offered.
 
 ## KV cache
 
-K and V have independent selectors, both defaulting to `f16`, mapped to
-`--cache-type-k` and `--cache-type-v`. The offered types are `f32`, `f16`, `bf16`,
-`q8_0`, `q4_0`, `q4_1`, `iq4_nl`, `q5_0` and `q5_1`, as documented in the bundled
-[server reference](../../llama-server-README.md). Backend/model support still
-determines whether a particular type can run.
+K and V have independent selectors mapped to `--cache-type-k` and
+`--cache-type-v`, both defaulting to `f16`. Choices are `f32`, `f16`, `bf16`,
+`q8_0`, `q4_0`, `q4_1`, `iq4_nl`, `q5_0` and `q5_1`; support depends on the
+model/backend. Quantized V requires Flash Attention: the page explains using
+Auto or Enable and leaves the selection to the user. llama.cpp validates native
+compatibility.
 
-Quantized V requires Flash Attention. The config page explains that users must
-select Auto or Enable; it does not silently change the existing Flash Attention
-setting. With the bundled v1.0.0, Auto enables Flash Attention for quantized V,
-while Off rejects it. Native model/backend checks remain llama.cpp's responsibility.
-
-All new controls are llama.cpp-only. Existing installations use the defaults
-when preferences are absent or contain unknown enum values. Reset restores
-embeddings off, model-default pooling and `f16` for both caches.
+Missing or unknown preference values use defaults. Reset restores embeddings
+off, model-default pooling and `f16` for both caches.
 
 ## Custom startup arguments
 
-The llama.cpp-only Startup arguments section follows Logs and has one optional
-multiline field, `customArgs`, defaulting to empty. Preferences preserve the exact
-input, including whitespace and unfinished edits. Clearing the field or resetting
-settings removes the extra arguments. Changes apply on the next server start.
-The field description explains overriding, model/network restrictions and input
-syntax, warns about invalid arguments, and links to the upstream
-[server parameter documentation](https://github.com/ggml-org/llama.cpp/tree/master/tools/server).
+Startup arguments follows Logs and contains the optional multiline `customArgs`
+field. Preferences retain the exact input, including unfinished edits; clearing
+or resetting removes it. The description explains input syntax, overrides and
+model/network restrictions, with a link to the upstream
+[server parameter reference](https://github.com/ggml-org/llama.cpp/tree/master/tools/server).
 
-Below the field, **View startup command** opens a scrollable dialog with the
-current configuration and selected model's next-start command, plus a copy
-button. The provider reuses `ServerLaunchArgsBuilder`, the GGUF repository and
-the current backend probe result; previewing does not launch/probe a process,
-change model selection or restart serving. The executable path, model, active
-mmproj, page options and appended custom arguments retain their order. Values
-are quoted for copying, and the dialog uses the complete values without log
-redaction or truncation. With no selected model, model path/name placeholders
-are shown; a missing selected model or malformed custom input reports an error.
-Actual startup still refreshes device availability before resolving offload.
+`ServerCustomArgsParser` handles spaces/newlines, quotes, escaped characters
+and backslash-newline continuations. Single quotes preserve backslashes;
+double quotes preserve ordinary backslashes. Input becomes argv directly,
+without shell expansion. Use llama.cpp's `--option value` syntax.
 
-`ServerCustomArgsParser` splits spaces/newlines, single/double quotes, escaped
-characters and backslash-newline continuations into argv. Single quotes keep
-backslashes literal; double quotes preserve ordinary backslashes. No shell is
-used, and variables, command substitution and shell operators are not expanded.
-Use llama.cpp's `--option value` syntax. Unknown options and their value/range
-checks remain native responsibilities.
+Custom arguments follow all generated options, including backend offload.
+Later scalar options override page values; repeatable options and boolean
+combinations follow llama.cpp semantics. Effective overrides do not rewrite
+page controls. Unknown options and value/range errors are handled by upstream.
 
-The builder appends custom argv after every generated option, including device
-offload. Later scalar options (context, threads, KV types, etc.) override earlier
-page settings; repeatable options and boolean combinations retain llama.cpp's
-own behavior. The app does not rewrite the page controls from custom input.
+The app owns host, port, API keys, TLS, model paths/download sources, aliases,
+mmproj and router model directories/presets. Protected options include their
+short aliases and underscore/equals spellings. Malformed quotes, trailing
+escapes, NUL and protected options show inline errors. The shared builder
+validates every launch, including starts from chat and model selection.
 
-Connection/primary-model ownership stays with the app: host, port, API keys and
-key files, TLS settings, model paths/download sources, model aliases, mmproj
-selection and router model directories/presets cannot be supplied here. The
-small protected list includes the bundled v1.0.0 short aliases and catches
-underscore/equals spellings. Other inference/backend options remain available.
+## Command preview and logs
 
-Malformed quotes, trailing escapes, null characters and protected options show
-localized inline errors. The shared builder repeats these checks for every
-launch, including starts from chat/model selection; invalid input produces a
-typed runtime error before the model process starts. Model switching and MNN
-serving keep their existing lifecycle and configuration behavior.
+**View startup command** opens a scrollable, copyable dialog using the current
+configuration, selected GGUF and cached backend probe result. Preview reuses the
+launch builder and does not start or probe the engine. Values are quoted and
+shown in full. No selected model produces placeholders; a missing model record or
+malformed custom input report errors. Actual startup refreshes backend availability.
 
-Startup diagnostics record argument counts and a `Command:` info log before
-starting the process. The command joins the executable path and all final
-arguments with spaces, preserving their order, including custom arguments.
-It uses the ordinary `AppLogger` path with credential redaction and the
-8192-character message limit in the log page, persisted logs and restored
-history. This display does not change argv or invoke a shell.
+CPU and JNI share the builder and emit a `Command:` info log containing the
+executable and final arguments. `AppLogger` applies shared credential redaction
+and its message limit. CPU stdout/stderr also pass through a per-process redactor
+for echoed credentials, paths and inline template/grammar values.
 
-Process-launch failures record exception type/OS error metadata. A per-process
-log redactor masks supplied credentials, file paths and inline template/grammar
-values if native output echoes them, while retaining ordinary native errors.
-Stdout/stderr use line buffering so values split across output chunks are still
-masked. Existing `AppLogger` retention and credential redaction remain in use.
+JNI uses the upstream parser without an additional native whitelist or logging
+parameter scan. Debug passes verbosity 5 directly; native log delivery and
+cleanup are described in [the JNI design](llama-jni-backends.md).
 
 ## Verification
 
-Focused coverage lives in `server_launch_args_builder_test`,
-`server_launch_settings_loader_test`, `server_config_provider_test` and
-`server_config_page_test`. It checks argument mapping, pooling omission,
-persistence/reset and llama.cpp-only UI interactions. Device verification should
-start a dedicated embedding model, call `/v1/embeddings` and exercise the selected
-KV types on supported chat models/backends.
-
-Custom-argument coverage adds parser/quoting/ownership checks, raw preference
-round trips, inline errors and reset, append order, model-switch propagation,
-invalid-launch rejection and per-process log masking. Device verification should
-also start with extra inference options and confirm the effective settings and
-native errors for unsupported options.
+Focused tests cover argument mapping, preference/reset behavior, quoting,
+protected options, overrides, preview/copy and shared model-switch launches.
+Device checks should exercise `/v1/embeddings`, supported KV types and custom
+arguments, including native errors for unsupported combinations.

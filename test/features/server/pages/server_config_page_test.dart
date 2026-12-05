@@ -948,7 +948,10 @@ class _FakeLlamaServerService implements LlamaServerService {
   void initForegroundTask() {}
 
   @override
-  Future<bool> startServer({List<String>? args}) async {
+  Future<bool> startServer({
+    List<String>? args,
+    LlamaCppBackend backend = LlamaCppBackend.cpu,
+  }) async {
     startCalls++;
     return true;
   }

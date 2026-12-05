@@ -1,70 +1,71 @@
-import 'dart:io';
-
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:servllama/core/logging/app_logger.dart';
 import 'package:servllama/core/services/llama_cpp_device_probe_service.dart';
-import 'package:servllama/core/services/native_library_dir_service.dart';
 
 void main() {
-  for (final exitCode in [0, 1]) {
-    test('logs raw probe output at debug level for exit $exitCode', () async {
+  test(
+    'queries JNI registry, logs safe diagnostics and caches the result',
+    () async {
       final logger = AppLogger();
       addTearDown(logger.dispose);
-      final stdout = exitCode == 0
-          ? 'Available devices:\n  HTP0: Hexagon (0 MiB, 0 MiB free)\n'
-          : 'Available devices:\n  (none)\n';
-      final stderr = exitCode == 0
-          ? 'ggml-hex: Loading driver libcdsprpc.so'
-          : 'ggml-hex: failed to load libcdsprpc.so: driver unavailable';
-      final output = '$stdout\n$stderr';
+      const output = '''
+JNI driver libraries:
+  libOpenCL.so: loaded
+  libcdsprpc.so: loaded
+Available devices:
+  GPUOpenCL: Adreno
+  HTP0: Hexagon
+''';
       var runs = 0;
       final service = LlamaCppDeviceProbeService(
-        nativeLibraryDirService: _FakeNativeLibraryDirService(),
         logger: logger,
-        runner: (executable, arguments, environment) async {
-          expect(executable, '/native/libllama-server.so');
-          expect(arguments, ['--list-devices']);
+        runner: () async {
           runs++;
-          return ProcessResult(1, exitCode, stdout, stderr);
+          return output;
         },
       );
-
       final result = await service.probe();
-
-      final debugEntries = logger
-          .entriesFor(LogChannel.engine)
-          .where((entry) => entry.level == LogLevel.debug);
-      expect(debugEntries, hasLength(1));
-      expect(
-        debugEntries.single.message,
-        'llama-server --list-devices (exit $exitCode):\n$output',
-      );
+      expect(result.openclDeviceName, 'GPUOpenCL');
+      expect(result.hexagonDeviceName, 'HTP0');
       expect(result.rawOutput, output);
-      expect(result.hexagonAvailable, exitCode == 0);
-      expect(result.error, exitCode == 0 ? isNull : 'exit $exitCode');
-
+      expect(result.error, isNull);
+      expect(
+        logger.entriesFor(LogChannel.engine).single.message,
+        'llama.cpp JNI device probe:\n$output'.trimRight(),
+      );
       expect(await service.probe(), same(result));
       expect(runs, 1);
-      expect(
-        logger
-            .entriesFor(LogChannel.engine)
-            .where((entry) => entry.level == LogLevel.debug),
-        hasLength(1),
-      );
-
       await service.probe(force: true);
       expect(runs, 2);
-      expect(
-        logger
-            .entriesFor(LogChannel.engine)
-            .where((entry) => entry.level == LogLevel.debug),
-        hasLength(2),
-      );
-    });
-  }
-}
+    },
+  );
 
-class _FakeNativeLibraryDirService extends NativeLibraryDirService {
-  @override
-  Future<String> getNativeLibraryDir() async => '/native';
+  test(
+    'missing JNI/vendor support returns CPU only without exporting exception paths',
+    () async {
+      final logger = AppLogger();
+      addTearDown(logger.dispose);
+      final service = LlamaCppDeviceProbeService(
+        logger: logger,
+        runner: () async => throw PlatformException(
+          code: 'native_probe_failed',
+          message: '/private/model/path secret',
+        ),
+      );
+      final result = await service.probe();
+      expect(result.error, 'native_probe_failed');
+      expect(result.openclAvailable, isFalse);
+      expect(result.hexagonAvailable, isFalse);
+      expect(result.rawOutput, isEmpty);
+      expect(
+        logger.entriesFor(LogChannel.engine).single.message,
+        isNot(contains('secret')),
+      );
+      expect(
+        logger.entriesFor(LogChannel.engine).single.message,
+        isNot(contains('/private')),
+      );
+    },
+  );
 }

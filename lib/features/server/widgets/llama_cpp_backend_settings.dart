@@ -23,9 +23,9 @@ class _LlamaCppBackendSettingsState extends State<LlamaCppBackendSettings> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final running = context.read<EngineRuntimeProvider>().isRunning;
+      final runtime = context.read<EngineRuntimeProvider>();
       context.read<ServerConfigProvider>().loadLlamaCppBackends(
-        allowProcess: !running,
+        allowNativeProbe: !runtime.isBusy && runtime.canSwitchEngine,
       );
     });
   }
@@ -33,8 +33,8 @@ class _LlamaCppBackendSettingsState extends State<LlamaCppBackendSettings> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ServerConfigProvider>();
-    final running = context.select<EngineRuntimeProvider, bool>(
-      (runtime) => runtime.isRunning,
+    final probeBlocked = context.select<EngineRuntimeProvider, bool>(
+      (runtime) => runtime.isBusy || !runtime.canSwitchEngine,
     );
     final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
@@ -70,14 +70,14 @@ class _LlamaCppBackendSettingsState extends State<LlamaCppBackendSettings> {
               IconButton(
                 key: const Key('llama_cpp_backend_refresh'),
                 tooltip: l10n.llamaCppBackendRefresh,
-                onPressed: provider.loadingLlamaCppBackends || running
+                onPressed: provider.loadingLlamaCppBackends || probeBlocked
                     ? null
                     : () => provider.loadLlamaCppBackends(force: true),
                 icon: const Icon(Icons.refresh),
               ),
             ],
           ),
-          if (running)
+          if (probeBlocked)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(

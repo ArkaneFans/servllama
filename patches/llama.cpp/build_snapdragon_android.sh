@@ -13,6 +13,10 @@ if [[ -z "${src}" || ! -d "${src}" ]]; then
   exit 2
 fi
 cd "${src}"
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+app="$(cd "${script_dir}/../.." && pwd)"
+python3 "${app}/tool/prepare_llama_jni.py" "${src}"
+test -s "${src}/tools/ui/dist/index.html"
 
 : "${ANDROID_NDK_ROOT:?ANDROID_NDK_ROOT is empty}"
 : "${HEXAGON_SDK_ROOT:?HEXAGON_SDK_ROOT is empty}"
@@ -39,6 +43,9 @@ stdbuf -oL -eL cmake --preset arm64-android-servllama-release -B build-snapdrago
   -DLLAMA_BUILD_APP=OFF \
   -DLLAMA_BUILD_EXAMPLES=OFF \
   -DLLAMA_BUILD_SERVER=ON \
+  -DLLAMA_SUBPROCESS=OFF \
+  -DLLAMA_BUILD_UI=OFF \
+  -DLLAMA_USE_PREBUILT_UI=OFF \
   -DLLAMA_BUILD_TESTS=OFF \
   -DLLAMA_BUILD_TOOLS=ON \
   2>&1 | tee "${configure_log}"
@@ -65,7 +72,6 @@ find "${prefix}/bin" "${prefix}/lib" -type f \
   -print0 \
   | xargs -0 -r "${strip}" --strip-unneeded
 
-script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 mkdir -p "${DEST_JNI}"
 python3 "${script_dir}/package_jni_libs.py" "${prefix}" "${DEST_JNI}"
 chmod 755 "${DEST_JNI}/libllama-server.so"
@@ -128,6 +134,10 @@ verify_jni() {
 }
 
 verify_jni "${DEST_JNI}"
+
+python3 "${app}/tool/write_llama_native_manifest.py" "${DEST_JNI}" \
+  --accelerators-rebuilt --ndk "${ANDROID_NDK_ROOT}" \
+  --build-dir "${src}/build-snapdragon" --source "${src}"
 
 env_out="${TOOLCHAIN_ENV_OUT:-}"
 if [[ -n "${env_out}" ]]; then

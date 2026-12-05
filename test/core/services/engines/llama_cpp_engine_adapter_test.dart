@@ -15,6 +15,116 @@ import 'package:servllama/core/services/server_launch_settings_loader.dart';
 
 void main() {
   group('LlamaCppEngineAdapter', () {
+    test(
+      'CPU starts without JNI probing or vendor library availability',
+      () async {
+        final process = _FakeProcessService();
+        final probe = _FakeProbe(LlamaCppDeviceProbeResult.cpuOnly);
+        final adapter = _adapter(
+          process: process,
+          control: _FakeControlClient(),
+          probe: probe,
+        );
+        await adapter.start(modelId: 'alpha', onPhase: (_) {});
+        expect(probe.calls, 0);
+        expect(process.startBackends, [LlamaCppBackend.cpu]);
+        expect(
+          process.startArguments.single,
+          containsAllInOrder(['--device', 'none']),
+        );
+      },
+    );
+
+    test(
+      'Hexagon uses the JNI dispatch and the discovered device name',
+      () async {
+        final process = _FakeProcessService();
+        final probe = _FakeProbe(
+          const LlamaCppDeviceProbeResult(
+            openclDeviceName: 'GPUOpenCL',
+            hexagonDeviceName: 'HTP0',
+          ),
+        );
+        final adapter = _adapter(
+          process: process,
+          control: _FakeControlClient(),
+          probe: probe,
+        );
+        await adapter.start(
+          modelId: 'alpha',
+          settings: const ServerLaunchSettings(
+            llamaCppBackend: LlamaCppBackend.hexagon,
+            llamaCppGpuLayers: 42,
+            embeddingMode: true,
+            embeddingPooling: EmbeddingPooling.last,
+            cacheTypeK: KvCacheType.q8_0,
+            customArgs: '--ctx-size 8192 --threads-batch 6',
+          ),
+          onPhase: (_) {},
+        );
+        expect(probe.calls, 1);
+        expect(process.startBackends, [LlamaCppBackend.hexagon]);
+        expect(
+          process.startArguments.single,
+          containsAllInOrder([
+            '--cache-type-k',
+            'q8_0',
+            '--cache-type-v',
+            'f16',
+            '--embeddings',
+            '--pooling',
+            'last',
+            '--device',
+            'HTP0',
+            '-ngl',
+            '42',
+            '--ctx-size',
+            '8192',
+            '--threads-batch',
+            '6',
+          ]),
+        );
+      },
+    );
+
+    test('unavailable accelerator keeps the existing CPU fallback', () async {
+      final process = _FakeProcessService();
+      final adapter = _adapter(process: process, control: _FakeControlClient());
+      await adapter.start(
+        modelId: 'alpha',
+        settings: const ServerLaunchSettings(
+          llamaCppBackend: LlamaCppBackend.hexagon,
+        ),
+        onPhase: (_) {},
+      );
+      expect(process.startBackends, [LlamaCppBackend.cpu]);
+      expect(
+        process.startArguments.single,
+        containsAllInOrder(['--device', 'none']),
+      );
+    });
+
+    test(
+      'failed stop retains adapter resources until a successful retry',
+      () async {
+        final process = _FakeProcessService();
+        final adapter = _adapter(
+          process: process,
+          control: _FakeControlClient(),
+        );
+        await adapter.start(modelId: 'alpha', onPhase: (_) {});
+        process.stopSucceeds = false;
+        await expectLater(
+          adapter.stop(onPhase: (_) {}),
+          throwsA(isA<EngineAdapterException>()),
+        );
+        expect(adapter.hasResources, isTrue);
+        process.stopSucceeds = true;
+        await adapter.stop(onPhase: (_) {});
+        expect(adapter.hasResources, isFalse);
+      },
+    );
+
     test('starts one model-specific process with alias and mmproj', () async {
       final process = _FakeProcessService();
       final control = _FakeControlClient();
@@ -189,6 +299,7 @@ LlamaCppEngineAdapter _adapter({
   required _FakeProcessService process,
   required _FakeControlClient control,
   List<ModelDescriptor>? models,
+  LlamaCppDeviceProbeService? probe,
 }) {
   return LlamaCppEngineAdapter(
     serverService: process,
@@ -198,9 +309,11 @@ LlamaCppEngineAdapter _adapter({
           <ModelDescriptor>[_model('alpha', vision: true), _model('beta')],
     ),
     controlClient: control,
-    deviceProbeService: LlamaCppDeviceProbeService(
-      resultOverride: () => LlamaCppDeviceProbeResult.cpuOnly,
-    ),
+    deviceProbeService:
+        probe ??
+        LlamaCppDeviceProbeService(
+          resultOverride: () => LlamaCppDeviceProbeResult.cpuOnly,
+        ),
   );
 }
 
@@ -232,6 +345,8 @@ class _FixedSettingsLoader extends ServerLaunchSettingsLoader {
 class _FakeProcessService implements LlamaServerProcessService {
   final StreamController<bool> _running = StreamController<bool>.broadcast();
   final List<List<String>> startArguments = <List<String>>[];
+  final List<LlamaCppBackend> startBackends = [];
+  bool stopSucceeds = true;
   bool _isRunning = false;
   int stopCount = 0;
 
@@ -245,7 +360,11 @@ class _FakeProcessService implements LlamaServerProcessService {
   void initForegroundTask() {}
 
   @override
-  Future<bool> startServer({List<String>? args}) async {
+  Future<bool> startServer({
+    List<String>? args,
+    LlamaCppBackend backend = LlamaCppBackend.cpu,
+  }) async {
+    startBackends.add(backend);
     startArguments.add(List<String>.of(args ?? const <String>[]));
     _isRunning = true;
     _running.add(true);
@@ -255,9 +374,21 @@ class _FakeProcessService implements LlamaServerProcessService {
   @override
   Future<bool> stopServer() async {
     stopCount += 1;
+    if (!stopSucceeds) return false;
     _isRunning = false;
     _running.add(false);
     return true;
+  }
+}
+
+class _FakeProbe extends LlamaCppDeviceProbeService {
+  _FakeProbe(this.result);
+  final LlamaCppDeviceProbeResult result;
+  int calls = 0;
+  @override
+  Future<LlamaCppDeviceProbeResult> probe({bool force = false}) async {
+    calls++;
+    return result;
   }
 }
 

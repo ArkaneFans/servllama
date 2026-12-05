@@ -17,6 +17,7 @@ object AppHost {
         val app = context.applicationContext
         val created = FlutterEngine(app)
         AudioDecoder(app, created.dartExecutor.binaryMessenger)
+        LlamaNativeHost(app, created.dartExecutor.binaryMessenger)
         MethodChannel(created.dartExecutor.binaryMessenger,
             "com.arkanefans.servllama/native_libs").setMethodCallHandler { call, result ->
             if (call.method == "getNativeLibraryDir") {

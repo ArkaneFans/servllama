@@ -197,7 +197,7 @@ extension ServerLogLevelX on ServerLogLevel {
       case ServerLogLevel.info:
         return 3;
       case ServerLogLevel.debug:
-        return 4;
+        return 5;
     }
   }
 }

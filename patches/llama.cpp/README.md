@@ -1,54 +1,89 @@
-# llama.cpp Snapdragon backends (OpenCL + Hexagon)
+# llama.cpp Android JNI server
 
-Default workflow source: **llama.cpp v0.8.0**. The bundled app version remains defined by `assets/bin/llama_server_manifest.json`; changing the workflow does not replace its native binaries.
+`0002-servllama-jni-server.patch` and the headers in `jni/` expose the server's
+JNI lifecycle, device probe and logging interfaces. Android/Gradle builds the
+application bridge separately. See [the integration design](../../docs/engineering/llama-jni-backends.md)
+for runtime ownership and backend behavior.
 
-- Preset: `CMakeUserPresets.servllama.json`. Copy it to the llama.cpp root as `CMakeUserPresets.json`.
-- Optional patch: `0001-hexagon-skip-unsupported-devices.patch` (written for v0.4.1)
-- Image: `ghcr.io/snapdragon-toolchain/arm64-android:v0.8`
-- Build script: `build_snapdragon_android.sh`
+## CI build and import
 
-The optional patch stops llama.cpp v0.4.1 from registering a dummy `HTP0` on SoCs below Hexagon v73, such as Snapdragon 8 Gen 1. It is disabled by default for newer upstream releases, not automatically rewritten or silently skipped if selected.
+Run `.github/workflows/build-llama-server-android.yml` manually with
+`llama_cpp_tag`: a tag, branch or commit, defaulting to `v1.0.0`. CI records the
+requested ref and actual commit, applies the JNI patch, builds the matching Web
+UI from its lockfile, then builds CPU, OpenCL, Hexagon and DSP skels in the
+Snapdragon toolchain image. The workflow and native manifest define the runtime
+and toolchain versions.
 
-`libggml-htp-v*.so` are Hexagon ELF files. Do not strip them with the Android NDK `llvm-strip`.
+The requested revision must work with the JNI patch and toolchain; failures
+report patch or compiler diagnostics. Unpatched upstream libraries do not
+expose the interfaces required by the application.
 
-Image v0.8 provides Android NDK r29, Hexagon SDK 6.7.0.0 and Hexagon Tools 21.0.04. It does not set `OPENCL_SDK_ROOT`; OpenCL headers and `libOpenCL.so` come from the NDK sysroot. `HEXAGON_SDK_ROOT` and `HEXAGON_TOOLS_ROOT` are set in the image.
+Copy these archive directories over the matching ServLlama checkout:
 
-Upstream enabled Hexagon v85 and switched from `toolv19` to `toolv21` in [#30854](https://github.com/ggml-org/llama.cpp/pull/30854), together with image v0.8. Using image v0.7 (SDK 6.6 / Tools 19) with that newer source can compile a target named v85 with v68 flags and fail on missing HVX intrinsics such as `Q6_Vw_equals_Vsf`. Keep the source and toolchain compatible; do not disable compiler errors or force a different DSP architecture to work around this.
+- `android/app/src/main/jniLibs/arm64-v8a/`
+- `assets/bin/llama_server_manifest.json`
+- `native/llama/source.json` and `android-arm64-v8a.json`
 
-The image follows upstream's [Snapdragon CI](https://github.com/ggml-org/llama.cpp/blob/master/.github/workflows/build-and-test-snapdragon.yml) and [release workflow](https://github.com/ggml-org/llama.cpp/blob/master/.github/workflows/release.yml). Upstream publishes Android Snapdragon archives with CPU, OpenCL and Hexagon support. ServLlama still builds its own bundle: its preset retains Android API 28 and runtime-selected CPU variants instead of upstream's global ARMv8.7 flags, and the build script uses static libc++ and 16 KiB Android ELF alignment.
+`assets/bin/llama_server_manifest.json` contains only the llama.cpp version for
+display in the application. Update it when importing a new bundle. The native manifest
+records source, ABI, build inputs, toolchain, Web UI fingerprint and library
+hashes for build records and manual audits. APK builds package the libraries
+without comparing their hashes or local build inputs to these records. The
+archive also includes `SHA256SUMS` and the upstream license.
 
-## GitHub Actions
+## Local host build
 
-`.github/workflows/build-llama-server-android.yml` is the release build. Run it manually with the desired tag; the default is `v0.8.0` with **Hexagon patch** unchecked.
+This recipe rebuilds the server, core libraries and CPU variants while retaining
+OpenCL / Hexagon / DSP files pinned by
+`native/llama/accelerators.android-arm64-v8a.json`. Prepare those files in the
+application's JNI directory, then check out the recorded source and build its UI:
 
-The job checks out that tag, optionally applies the patch, and builds in the Snapdragon image. It uploads `llama-server-<tag>-android-arm64-v8a.tar.gz`. Copy both `android/app/src/main/jniLibs/arm64-v8a/` and `assets/bin/llama_server_manifest.json` from the archive over the app tree. The bundled manifest version is `<tag>` without the patch, or `<tag>+hexagon-skip-unsupported` with it. `BUILD_INFO.json` records the source revision, image/digest, SDK paths and patch name (or `null`).
-
-If **Hexagon patch** is selected but does not apply, the job fails. Leave it unchecked for v0.8.0 or another source version that does not match the v0.4.1 patch. Older tags may also require the toolchain documented by that tag's upstream build guide.
-
-Packaging verifies every `build_htp_skel(vNN)` target declared by the selected source, so newer releases must include v85 while older releases need not. `tool/verify_android_bundle.py` checks all `libggml-htp-*.so` as Hexagon ELF files and verifies they remain byte-identical to the JNI originals; new DSP versions are not mistaken for Android AArch64 libraries.
-
-## Local build
-
-```bash
-git clone https://github.com/ggml-org/llama.cpp.git ~/src/llama.cpp
-cd ~/src/llama.cpp
-git checkout v0.8.0
-cp /path/to/patches/llama.cpp/CMakeUserPresets.servllama.json CMakeUserPresets.json
-
-docker run --rm -u "$(id -u):$(id -g)" \
-  --platform linux/amd64 \
-  -e HOME=/tmp \
-  -e DEST_JNI=/workspace/dist/arm64-v8a \
-  --volume "$HOME/src/llama.cpp":/workspace \
-  --volume /path/to/patches/llama.cpp:/opt/servllama-patches:ro \
-  ghcr.io/snapdragon-toolchain/arm64-android:v0.8 \
-  bash /opt/servllama-patches/build_snapdragon_android.sh /workspace
+```powershell
+git clone https://github.com/ggml-org/llama.cpp.git native-cache/llama.cpp
+$llamaSource = Get-Content native/llama/source.json -Raw | ConvertFrom-Json
+git -C native-cache/llama.cpp checkout $llamaSource.commit
+python tool/build_llama_ui.py
 ```
 
-The script enables CPU variants, OpenCL, and Hexagon, builds llama-server and the HTP skels, strips Android ELF files, and copies the JNI whitelist to `DEST_JNI`.
+Run the host build in Linux or WSL with NDK r27d:
 
-## App behavior
+```bash
+export ANDROID_NDK_ROOT=/path/to/android-ndk-r27d
+export BUILD_JOBS=3
+bash /path/to/servllama/patches/llama.cpp/build_jni_host_android.sh \
+  /path/to/servllama/native-cache/llama.cpp \
+  /path/to/servllama/android/app/src/main/jniLibs/arm64-v8a \
+  /path/to/native-build
+```
 
-The Flutter app runs `libllama-server.so --list-devices` with the same `LD_LIBRARY_PATH` and `ADSP_LIBRARY_PATH` as a normal start. Settings expose CPU and Hexagon. Hexagon takes a configurable offload layer count. OpenCL is still packaged, but it is hidden because Adreno results are not reliable yet. If the saved accelerator is unavailable, startup falls back to CPU.
+The script applies the JNI patch, copies support headers, verifies retained
+accelerators and regenerates the native manifests. It uses API 28, static libc++,
+runtime CPU variants and 16 KiB ELF alignment.
 
-Embedding enablement, pooling and independent K/V cache types use the existing launch settings snapshot. See [server launch settings](../../docs/engineering/llama-server-settings.md) for defaults and the configuration-page behavior.
+## Full Snapdragon build
+
+`build_snapdragon_android.sh` is the CI recipe for rebuilding host and accelerator
+libraries together. Install `CMakeUserPresets.servllama.json` as the source's
+`CMakeUserPresets.json`, build its Web UI, and run the script in the workflow's
+Snapdragon image with `DEST_JNI` set to the output directory.
+
+Keep llama.cpp compatible with the image's Hexagon SDK/tools. DSP skels are
+Hexagon ELFs and must not be stripped with the Android NDK. Vendor OpenCL and
+FastRPC clients come from the device and are not bundled. The historical
+`0001-hexagon-skip-unsupported-devices.patch` is a reference for v0.4.1 and is not
+applied by the JNI workflow.
+
+## Verification
+
+Run Flutter analysis and relevant tests, Android `:app:testReleaseUnitTest`,
+the C++ tests in `test/native/`, and the patch preparation tests:
+
+```powershell
+python -m unittest discover -s test/tool -p '*_test.py'
+```
+
+After a Flutter Release build, run `python tool/verify_android_bundle.py <apk>`
+and verify manifest/version, signing and ZIP alignment. Device checks should
+cover CPU/Hexagon inference, cancellation, model switching and stopping.
+Application `.so` files, source caches and local dependency overrides remain
+ignored; source patches and native manifests belong in the repository.

@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "bundleVersion": "v1.0.0",
+    "hostBuildCommit": "b1b770d90d94cad9e9ea5b993bdbc383a522fb28",
+    "origin": "Existing ServLlama arm64 bundle",
+    "acceleratorToolchain": "Not recorded by the original bundle; these files are retained byte-for-byte"
+  },
+  "libraries": [
+    {
+      "name": "libggml-hexagon.so",
+      "bytes": 1095936,
+      "sha256": "ec75739a1603bd5ee3d496890b1df4b5fa82206431b8318715b2137438470a52"
+    },
+    {
+      "name": "libggml-htp-v73.so",
+      "bytes": 969864,
+      "sha256": "3908630b9000517dd5689b21108ff9d2f989b77b36ea0936cc454df5304b0f81"
+    },
+    {
+      "name": "libggml-htp-v75.so",
+      "bytes": 969864,
+      "sha256": "427837e47d80995dff39eb0e5ac9e73b83b1b42dc73f314aea0742fd0c3e2b5f"
+    },
+    {
+      "name": "libggml-htp-v79.so",
+      "bytes": 990440,
+      "sha256": "7f5dbc59a4b41dd0a3889a9e96360d7f2ec4ef513d7a78b8730fe29ae2d680c7"
+    },
+    {
+      "name": "libggml-htp-v81.so",
+      "bytes": 1002792,
+      "sha256": "74fa46e82308fcc41cde4ca9ffcc76feb16fff844ea041920bb1df1ed8bbe450"
+    },
+    {
+      "name": "libggml-htp-v85.so",
+      "bytes": 1002792,
+      "sha256": "69c8cc814461b7fc1c3ace7770c161fe5d3e0e96b0d5c6a3c4999ac1b1d01569"
+    },
+    {
+      "name": "libggml-opencl.so",
+      "bytes": 4697576,
+      "sha256": "1dad70704d0ff6af0d6962dd3baa8162e9ba96855d9a12b2ce409c5a6f6dd151"
+    }
+  ]
+}

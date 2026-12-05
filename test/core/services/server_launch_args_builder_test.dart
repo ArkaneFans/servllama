@@ -126,7 +126,7 @@ void main() {
           '--api-key',
           'secret',
           '--log-verbosity',
-          '4',
+          '5',
           '--device',
           'none',
         ],

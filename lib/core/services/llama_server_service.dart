@@ -5,10 +5,12 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:servllama/core/logging/app_logger.dart';
+import 'package:servllama/core/models/llama_cpp_backend.dart';
 import 'package:servllama/core/services/app_l10n_service.dart';
 import 'package:servllama/core/services/foreground_task_service.dart';
 import 'package:servllama/core/services/llama_server_environment.dart';
 import 'package:servllama/core/services/llama_server_log_redactor.dart';
+import 'package:servllama/core/services/llama_server_native_client.dart';
 import 'package:servllama/core/services/native_library_dir_service.dart';
 import 'package:servllama/core/storage/kv_storage.dart';
 
@@ -19,7 +21,10 @@ abstract interface class LlamaServerProcessService {
 
   void initForegroundTask();
 
-  Future<bool> startServer({List<String>? args});
+  Future<bool> startServer({
+    List<String>? args,
+    LlamaCppBackend backend = LlamaCppBackend.cpu,
+  });
 
   Future<bool> stopServer();
 }
@@ -29,7 +34,17 @@ class LlamaServerService implements LlamaServerProcessService {
 
   factory LlamaServerService() => _instance;
 
-  LlamaServerService._internal();
+  LlamaServerService._internal() {
+    _nativeStateSubscription = _nativeClient.runningStateStream.listen((
+      running,
+    ) {
+      if (running) {
+        _emitRunningState(true);
+      } else {
+        _scheduleForegroundStop();
+      }
+    });
+  }
 
   static const String _binaryFileName = 'libllama-server.so';
   static const String _manifestAssetPath =
@@ -48,6 +63,11 @@ class LlamaServerService implements LlamaServerProcessService {
       StreamController<bool>.broadcast();
   final AppL10nService _l10nService = AppL10nService.instance;
   final ForegroundTaskService _foregroundTaskService = ForegroundTaskService();
+  final LlamaServerNativeClient _nativeClient =
+      LlamaServerNativeClient.instance;
+  late final StreamSubscription<bool> _nativeStateSubscription;
+  Future<void> _foregroundCleanup = Future<void>.value();
+  bool _ownsForeground = false;
   bool _foregroundTaskInitialized = false;
   bool _legacyCleanupStarted = false;
 
@@ -64,10 +84,9 @@ class LlamaServerService implements LlamaServerProcessService {
   Stream<bool> get runningStateStream => _runningStateController.stream;
 
   @override
-  bool get isRunning => _process != null;
+  bool get isRunning => _process != null || _nativeClient.hasResources;
 
-  /// Version of the bundled llama-server build, as declared in the
-  /// manifest asset shipped alongside the jniLibs binaries.
+  /// llama.cpp version recorded in the bundled version asset.
   Future<String> loadBundledVersion() async {
     final manifestContent = await rootBundle.loadString(_manifestAssetPath);
     final decoded = jsonDecode(manifestContent);
@@ -94,8 +113,11 @@ class LlamaServerService implements LlamaServerProcessService {
   }
 
   @override
-  Future<bool> startServer({List<String>? args}) async {
-    if (_process != null || _isStarting) {
+  Future<bool> startServer({
+    List<String>? args,
+    LlamaCppBackend backend = LlamaCppBackend.cpu,
+  }) async {
+    if (isRunning || _isStarting) {
       _logger.warning(
         'Server is already running',
         channel: LogChannel.server,
@@ -108,22 +130,47 @@ class LlamaServerService implements LlamaServerProcessService {
     unawaited(_cleanupLegacyInstall());
 
     try {
+      // A previous exit must finish releasing its notification owner before
+      // a successor acquires it. Acquire before native work can exit quickly.
+      await _foregroundCleanup;
+      _ownsForeground = true;
+      final foregroundStarted = await _foregroundTaskService.start(
+        notificationTitle:
+            _l10nService.current.serverForegroundNotificationTitle,
+        notificationText: _l10nService.current.serverForegroundNotificationText,
+      );
+      if (!foregroundStarted) {
+        throw StateError('Server foreground service is unavailable');
+      }
+      final arguments = args ?? <String>[];
+      final logRedactor = LlamaServerLogRedactor(arguments);
       final nativeLibraryDir = await _nativeLibraryDirService
           .getNativeLibraryDir();
       final binaryPath = '$nativeLibraryDir/$_binaryFileName';
-      final arguments = args ?? <String>[];
-      final logRedactor = LlamaServerLogRedactor(arguments);
 
       _logger.event(
-        'llama_server_start',
+        'llama.starting',
         channel: LogChannel.server,
-        fields: {'argument_count': arguments.length},
+        fields: {
+          'backend': backend.name,
+          'transport': backend == LlamaCppBackend.cpu ? 'process' : 'jni',
+          'argument_count': arguments.length,
+        },
       );
       _logger.info(
         'Command: $binaryPath ${arguments.join(' ')}',
         channel: LogChannel.server,
         inMemory: true,
       );
+
+      if (backend != LlamaCppBackend.cpu) {
+        final started = await _nativeClient.start(
+          backend: backend,
+          args: arguments,
+        );
+        if (!isRunning) await _scheduleForegroundStop();
+        return started;
+      }
 
       final process = await Process.start(
         binaryPath,
@@ -173,16 +220,8 @@ class LlamaServerService implements LlamaServerProcessService {
           inMemory: true,
         );
         _process = null;
-        _emitRunningState(false);
-
-        await _foregroundTaskService.stop();
+        await _scheduleForegroundStop();
       });
-
-      await _foregroundTaskService.start(
-        notificationTitle:
-            _l10nService.current.serverForegroundNotificationTitle,
-        notificationText: _l10nService.current.serverForegroundNotificationText,
-      );
 
       _logger.info(
         'Server started successfully, PID: ${process.pid}',
@@ -200,10 +239,10 @@ class LlamaServerService implements LlamaServerProcessService {
           if (error is ProcessException) 'os_error': error.errorCode,
         },
       );
-      if (_process != null) {
+      if (isRunning) {
         await stopServer();
       } else {
-        await _foregroundTaskService.stop();
+        await _scheduleForegroundStop();
       }
 
       return false;
@@ -254,6 +293,11 @@ class LlamaServerService implements LlamaServerProcessService {
 
   @override
   Future<bool> stopServer() async {
+    if (_nativeClient.hasResources) {
+      final stopped = await _nativeClient.stop();
+      if (stopped) await _foregroundCleanup;
+      return stopped;
+    }
     final process = _process;
     if (process == null) {
       _logger.warning(
@@ -292,6 +336,7 @@ class LlamaServerService implements LlamaServerProcessService {
         process.kill(ProcessSignal.sigkill);
         await process.exitCode;
       }
+      await _foregroundCleanup;
       return true;
     } catch (error) {
       _logger.error(
@@ -306,6 +351,18 @@ class LlamaServerService implements LlamaServerProcessService {
     }
   }
 
+  Future<void> _scheduleForegroundStop() {
+    if (_ownsForeground) {
+      _ownsForeground = false;
+      _foregroundCleanup = _foregroundCleanup.then((_) async {
+        await _foregroundTaskService.stop();
+      });
+    }
+    final cleanup = _foregroundCleanup;
+    unawaited(cleanup.then((_) => _emitRunningState(isRunning)));
+    return cleanup;
+  }
+
   void _emitRunningState(bool isRunning) {
     if (_lastRunningState == isRunning) {
       return;
@@ -317,6 +374,7 @@ class LlamaServerService implements LlamaServerProcessService {
   /// Releases the running-state stream. Only meaningful in tests — the
   /// production instance is an app-lifetime singleton.
   void dispose() {
+    unawaited(_nativeStateSubscription.cancel());
     _runningStateController.close();
   }
 }
