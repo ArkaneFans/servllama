@@ -23,7 +23,7 @@ This guide describes the project map and durable development boundaries. Version
 | State and networking | Provider, Dio |
 | Business storage | Drift/SQLite; Hive only for read-only legacy import |
 | Settings and credentials | SharedPreferences and business SQLite; flutter_secure_storage only reads/cleans pre-upgrade credentials during startup migration |
-| Local LLM | llama.cpp via a bundled `llama-server` child process; MNN via the `mnn_engine` Flutter plugin |
+| Local LLM | llama.cpp HTTP: CPU via a bundled child process, OpenCL/Hexagon via an app-owned JNI worker; MNN via the `mnn_engine` Flutter plugin |
 | Offline speech | sherpa-onnx, CrispASR; recording/playback plugins |
 | Platform integration | Kotlin bridges, native libraries and Android foreground services |
 
@@ -55,7 +55,7 @@ Pages present UI and route interactions; providers/controllers coordinate flows;
 
 ## Development Boundaries
 
-- Engine integration: GGUF requests go through `llama-server` HTTP; MNN uses the public `mnn_engine` plugin API, never direct app calls to MNN. Keep llama.cpp adaptations in application-owned patches.
+- Engine integration: GGUF requests go through `llama-server` HTTP. CPU keeps subprocess isolation; OpenCL/Hexagon run behind the app-owned JNI ABI in Android's app linker namespace. MNN uses the public `mnn_engine` plugin API, never direct app calls to MNN. Keep llama.cpp adaptations in application-owned patches.
 - Runtime ownership: reuse `EngineRuntimeProvider`, `UnifiedModelRepository`, `ChatRunner`, `ResourceCoordinator` and `SpeechJobService`; do not add parallel catalogs, schedulers or recovery systems. Execution/recovery is app-scoped, not page-scoped.
 - Resource safety: one local LLM may coexist with speech; ASR/TTS share a FIFO. Speech must not stop the LLM to obtain resources. HTTP cancellation is not native cleanup: retain ownership until stop/unload is confirmed, retry failed cleanup, and isolate unresolved cleanup to its resource domain.
 - Model selection: assistant chat targets and runtime model selection remain separate; history restoration must not change either selection or start a model. Explicit server/chat starts use the same server configuration, and explicit local model switches share the runtime stop/start flow. Do not silently fall back from missing/disabled targets.
@@ -82,4 +82,5 @@ Feature and technical documents live in `docs/engineering/`. Read the relevant d
 - `pubspec.yaml` and `pubspec.lock`: dependencies and resolved versions.
 - `lib/core/database/app_database.dart`: business database schema.
 - `llama-server-README.md` and `patches/llama.cpp/README.md`: server integration and native builds.
+- [docs/engineering/llama-jni-backends.md](docs/engineering/llama-jni-backends.md): accelerator linker namespace, JNI lifecycle, source/artifact provenance and device verification.
 - `native/speech/` and `tool/build_speech_native.ps1`: speech native build definitions and provenance.

@@ -1,0 +1,90 @@
+{
+  "schemaVersion": 1,
+  "source": {
+    "bundleVersion": "v1.1.1",
+    "hostBuildCommit": "1579b02545274244eb159d204218d8dfab37baf0",
+    "provenance": "rebuilt-with-host",
+    "toolchainImage": "ghcr.io/snapdragon-toolchain/arm64-android:v0.8",
+    "toolchainDigest": "sha256:89a351c93efff825c0a4fb3c34dc037339eb80e11b63f8fd21f02b419dc65418",
+    "hexagonSdkRoot": "/opt/hexagon/6.7.0.0",
+    "hexagonToolsRoot": "/opt/hexagon/6.7.0.0/tools/HEXAGON_Tools/21.0.04"
+  },
+  "libraries": [
+    {
+      "name": "libggml-hexagon.so",
+      "bytes": 1207968,
+      "sha256": "30834794bc56c104c48d8ee9d9e13d4436b618979ede7d0824dad63847f76303",
+      "provenance": "rebuilt-accelerator",
+      "needed": [
+        "liblog.so",
+        "libdl.so",
+        "libggml-base.so",
+        "libm.so",
+        "libc.so"
+      ]
+    },
+    {
+      "name": "libggml-htp-v73.so",
+      "bytes": 1883784,
+      "sha256": "2a373a869e68f2e084e8f5b6b081eb062a57cb2a4ad6ba2a1de1a0293f72476a",
+      "provenance": "rebuilt-accelerator",
+      "needed": [
+        "libc.so",
+        "libgcc.so"
+      ]
+    },
+    {
+      "name": "libggml-htp-v75.so",
+      "bytes": 1888232,
+      "sha256": "4674639f1e9ff1ba4f638a39301188477eb512e50013b26f002e7dc006b5ecae",
+      "provenance": "rebuilt-accelerator",
+      "needed": [
+        "libc.so",
+        "libgcc.so"
+      ]
+    },
+    {
+      "name": "libggml-htp-v79.so",
+      "bytes": 1872008,
+      "sha256": "d52fd34afa98cdd7ce2eb0f657c94fcd9ed995b01725664bbde3f51510d7568c",
+      "provenance": "rebuilt-accelerator",
+      "needed": [
+        "libc.so",
+        "libgcc.so"
+      ]
+    },
+    {
+      "name": "libggml-htp-v81.so",
+      "bytes": 1900360,
+      "sha256": "c1ad4bc892b0c63c10638512f83000d10e9eb434ac1c585bc86aecbd1052ef0a",
+      "provenance": "rebuilt-accelerator",
+      "needed": [
+        "libc.so",
+        "libgcc.so"
+      ]
+    },
+    {
+      "name": "libggml-htp-v85.so",
+      "bytes": 1900360,
+      "sha256": "8646c83ce78c5fa5bf23639d41f6b28dc09cdb0175fa8ea3b1f38776fda9a0a6",
+      "provenance": "rebuilt-accelerator",
+      "needed": [
+        "libc.so",
+        "libgcc.so"
+      ]
+    },
+    {
+      "name": "libggml-opencl.so",
+      "bytes": 4957064,
+      "sha256": "b182734c587ded6c82339433af32f0c9f4c63c7e3a02cfad0f8a5498daf81571",
+      "provenance": "rebuilt-accelerator",
+      "needed": [
+        "libggml-base.so",
+        "libOpenCL.so",
+        "libdl.so",
+        "libm.so",
+        "libc.so"
+      ]
+    }
+  ]
+}

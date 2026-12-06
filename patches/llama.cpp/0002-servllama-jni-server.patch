@@ -1,0 +1,530 @@
+diff --git a/common/arg.cpp b/common/arg.cpp
+index 7b9db4263b73dc455332ac2ba998d6eeec630aab..ee3f9fb9e6c55035ae4e2f9319250af0c773ff42 100644
+--- a/common/arg.cpp
++++ b/common/arg.cpp
+@@ -31,6 +31,9 @@
+ 
+ #define LLAMA_MAX_URL_LENGTH 2084 // Maximum URL Length in Chrome: 2083
+ 
++// CLI actions return through the parser; only the executable may exit.
++struct common_params_cli_action_complete {};
++
+ using json = common_json;
+ using namespace common_arg_utils;
+ 
+@@ -1298,6 +1301,9 @@ bool common_params_parse(int argc, char ** argv, common_params & params, llama_e
+             exit(0);
+         }
+         params.lr.init();
++    } catch (const common_params_cli_action_complete &) {
++        common_log_flush(common_log_main());
++        exit(0);
+     } catch (const std::invalid_argument & ex) {
+         fprintf(stderr, "%s\n", ex.what());
+         ctx_arg.params = params_org;
+@@ -1310,6 +1316,25 @@ bool common_params_parse(int argc, char ** argv, common_params & params, llama_e
+     return true;
+ }
+ 
++bool common_params_parse_jni(int argc, char ** argv, common_params & params, llama_example ex) {
++    try {
++        auto ctx_arg = common_params_parser_init(params, ex, nullptr);
++        if (!common_params_parse_ex(argc, argv, ctx_arg) || params.usage || params.completion) {
++            return false;
++        }
++        params.lr.init();
++        return true;
++    } catch (const common_params_cli_action_complete &) {
++        return false;
++    } catch (const std::exception & error) {
++        LOG_ERR("%s\n", error.what());
++        return false;
++    } catch (...) {
++        LOG_ERR("%s", "failed to parse JNI server arguments\n");
++        return false;
++    }
++}
++
+ static std::string list_builtin_chat_templates() {
+     std::vector<const char *> supported_tmpl;
+     int32_t res = llama_chat_builtin_templates(nullptr, 0);
+@@ -1443,7 +1468,7 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
+         "show version and build info",
+         [](common_params &) {
+             llama_print_build_info(llama_version());
+-            exit(0);
++            throw common_params_cli_action_complete{};
+         }
+     ));
+     add_opt(common_arg(
+@@ -1455,7 +1480,7 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
+             for (size_t i = 0; i < models.size(); i++) {
+                 printf("%4zu. %s\n", i + 1, models[i].to_string().c_str());
+             }
+-            exit(0);
++            throw common_params_cli_action_complete{};
+         }
+     ));
+     add_opt(common_arg(
+@@ -2734,7 +2759,7 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
+         "print list of available devices and exit",
+         [](common_params &) {
+             common_print_available_devices();
+-            exit(0);
++            throw common_params_cli_action_complete{};
+         }
+     ));
+     add_opt(common_arg(
+diff --git a/common/arg.h b/common/arg.h
+index 21c0924492f18e79ad0fb9ccbca1b62b25954f0a..3c527a671640a6ae99f907d2b14e212889d3823c 100644
+--- a/common/arg.h
++++ b/common/arg.h
+@@ -128,6 +128,10 @@ struct common_params_context {
+ //       this is a side-effect that should be avoided
+ bool common_params_parse(int argc, char ** argv, common_params & params, llama_example ex, void(*print_usage)(int, char **) = nullptr);
+ 
++// JNI uses the upstream parser and returns errors/CLI actions to its caller.
++// It must not terminate the Android application process.
++bool common_params_parse_jni(int argc, char ** argv, common_params & params, llama_example ex);
++
+ // load all backends and print the list of available (non-CPU) devices to stdout
+ void common_print_available_devices();
+ 
+diff --git a/common/log.cpp b/common/log.cpp
+index 25f12684e7a7d67382e8b1e760f895b796124549..151b3444f1c829723a84e974bec901ffd9c19082 100644
+--- a/common/log.cpp
++++ b/common/log.cpp
+@@ -190,6 +190,8 @@ private:
+     std::condition_variable cv_full; // wait on full
+ 
+     FILE * file;
++    ggml_log_callback callback = nullptr;
++    void * callback_data = nullptr;
+ 
+     bool stdo;
+     bool colors;
+@@ -207,6 +209,13 @@ private:
+     bool print_entry(const common_log_entry & e) const {
+         if (e.is_end) return true;
+ 
++        if (callback) {
++            try {
++                callback(e.level, e.msg.data(), callback_data);
++            } catch (...) {
++                // A diagnostic sink must not terminate the inference process.
++            }
++        }
+         if (stdo) {
+             e.print();
+         }
+@@ -412,6 +421,13 @@ public:
+         resume();
+     }
+ 
++    void set_callback(ggml_log_callback callback, void * user_data) {
++        pause();
++        this->callback = callback;
++        callback_data = user_data;
++        resume();
++    }
++
+     bool get_colors() const {
+         return colors;
+     }
+@@ -513,6 +529,10 @@ void common_log_set_stdo(struct common_log * log, bool enabled) {
+     log->set_stdo(enabled);
+ }
+ 
++void common_log_set_callback(struct common_log * log, ggml_log_callback callback, void * user_data) {
++    log->set_callback(callback, user_data);
++}
++
+ void common_log_set_colors(struct common_log * log, log_colors colors) {
+     if (colors == LOG_COLORS_AUTO) {
+         log->set_colors(tty_can_use_colors());
+diff --git a/common/log.h b/common/log.h
+index 93ea58e76158add30c7050032d641261317af800..d73a15fda47b2561035bdbfa055a099a4e39dd6b 100644
+--- a/common/log.h
++++ b/common/log.h
+@@ -93,6 +93,9 @@ void common_log_add(struct common_log * log, enum ggml_log_level level, const ch
+ 
+ void common_log_set_file      (struct common_log * log, const char * file); // not thread-safe
+ void common_log_set_stdo      (struct common_log * log, bool enabled);      // whether to output to stdout/stderr
++// Runs on the log worker. Replacing/clearing it drains and joins that worker,
++// so its user_data can be destroyed after this call returns.
++void common_log_set_callback  (struct common_log * log, ggml_log_callback callback, void * user_data);
+ void common_log_set_colors    (struct common_log * log, log_colors colors); // not thread-safe
+ bool common_log_get_colors    (struct common_log * log);                    // whether colors are enabled
+ void common_log_set_prefix    (struct common_log * log, bool prefix);       // whether to output prefix to each log
+diff --git a/tools/server/server-queue.cpp b/tools/server/server-queue.cpp
+index d5975c815754432b59ed505e189ac8dc1cf06949..9a8e8dc2f39040aba749c7bc176564c7d655d439 100644
+--- a/tools/server/server-queue.cpp
++++ b/tools/server/server-queue.cpp
+@@ -1,5 +1,6 @@
+ #include "server-task.h"
+ #include "server-queue.h"
++#include "servllama-jni-control.h"
+ 
+ #include "log.h"
+ 
+@@ -136,6 +137,7 @@ void server_queue::release_inflight() {
+ 
+ void server_queue::terminate() {
+     std::unique_lock<std::mutex> lock(mutex_tasks);
++    terminate_requested = true;
+     running = false;
+     condition_tasks.notify_all();
+ }
+@@ -281,8 +283,12 @@ void server_queue::yield_to_queue(std::function<void()> && work) {
+ }
+ 
+ void server_queue::start_loop(int64_t idle_sleep_ms) {
+-    running = true;
+-    time_last_task = ggml_time_ms();
++    {
++        std::unique_lock<std::mutex> lock(mutex_tasks);
++        // A JNI stop during loading must survive the loop's initialization.
++        running = !terminate_requested;
++        time_last_task = ggml_time_ms();
++    }
+ 
+     // spawn the worker thread used by yield_to_queue()
+     GGML_ASSERT(!worker.thread.joinable() && "start_loop() is already running");
+@@ -290,6 +296,8 @@ void server_queue::start_loop(int64_t idle_sleep_ms) {
+     worker.busy     = false;
+     worker.yielding = false;
+     worker.thread = std::thread([this]() { worker_loop(); });
++    // JNI runs must also join this worker if a callback throws.
++    servllama::scope_exit worker_scope([this] { worker_stop(); });
+ 
+     constexpr auto max_wait_time = std::chrono::seconds(1);
+     auto should_sleep = [&]() -> bool {
+@@ -367,7 +375,6 @@ void server_queue::start_loop(int64_t idle_sleep_ms) {
+         }
+     }
+ 
+-    worker_stop();
+ }
+ 
+ void server_queue::cleanup_pending_task(int id_target) {
+diff --git a/tools/server/server-queue.h b/tools/server/server-queue.h
+index c788b804563c713fa478ce7106193fc7d92931c6..bb146ce358c3e1b06337d60c8f1ec4521555049a 100644
+--- a/tools/server/server-queue.h
++++ b/tools/server/server-queue.h
+@@ -16,6 +16,7 @@ struct server_queue {
+ private:
+     int id = 0;
+     bool running  = false;
++    bool terminate_requested = false;
+     bool sleeping = false;
+     bool req_stop_sleeping = false;
+     int64_t time_last_task = 0;
+diff --git a/tools/server/server.cpp b/tools/server/server.cpp
+index de5bea8b47bb42af0f3a8887c84b7c7e7d332ed7..482ab6cedd986d3a9dbef8f01b9f9e76d60deaed 100644
+--- a/tools/server/server.cpp
++++ b/tools/server/server.cpp
+@@ -5,6 +5,9 @@
+ #include "server-cors-proxy.h"
+ #include "server-stream.h"
+ #include "server-tools.h"
++#include "servllama-jni.h"
++#include "servllama-jni-control.h"
++#include "servllama-jni-log.h"
+ 
+ #include "arg.h"
+ #include "build-info.h"
+@@ -16,6 +19,8 @@
+ #include <algorithm>
+ #include <atomic>
+ #include <clocale>
++#include <cstring>
++#include <cstdlib>
+ #include <exception>
+ #include <mutex>
+ #include <signal.h>
+@@ -24,10 +29,14 @@
+ 
+ #if defined(_WIN32)
+ #include <windows.h>
++#else
++#include <dlfcn.h>
+ #endif
+ 
+ static std::function<void(int)> shutdown_handler;
+ static std::atomic_flag is_terminating = ATOMIC_FLAG_INIT;
++static servllama::jni_control jni_control;
++static std::mutex jni_runtime_mutex;
+ 
+ static inline void signal_handler(int signal) {
+     if (is_terminating.test_and_set()) {
+@@ -44,6 +53,21 @@ static inline void signal_handler(int signal) {
+ struct server_run_opts {
+     bool install_signal_handlers = true; // off when embedded in llama-cli, which handles them itself
+     bool resolve_model           = true; // download / resolve -hf and docker models; off when the caller did it already
++    uint64_t jni_run_id     = 0;    // nonzero only for the application-owned JNI ABI
++};
++
++struct server_shutdown_guard {
++    uint64_t id;
++    explicit server_shutdown_guard(uint64_t run_id) : id(run_id) {}
++    ~server_shutdown_guard() { clear(); }
++    void set(std::function<void(int)> handler) {
++        if (id != 0) jni_control.install(id, std::move(handler));
++        else shutdown_handler = std::move(handler);
++    }
++    void clear() {
++        if (id != 0) jni_control.clear(id);
++        else shutdown_handler = nullptr;
++    }
+ };
+ 
+ // satisfies -Wmissing-declarations (used by llama command)
+@@ -666,6 +690,8 @@ static int server_run_instance(common_params & params, server_role & role, commo
+     server_tools   tools;
+ 
+     server_http_context ctx_http;
++    // Declared after every context captured by the shutdown callback.
++    server_shutdown_guard shutdown(opts.jni_run_id);
+     if (!ctx_http.init(params)) {
+         SRV_ERR("%s", "failed to initialize HTTP server\n");
+         return 1;
+@@ -687,7 +713,11 @@ static int server_run_instance(common_params & params, server_role & role, commo
+     }
+ 
+     // setup clean up function, to be called before exit
+-    auto clean_up = [&ctx_http, &ctx_server, &mcp_mgr, &sse_stopping]() {
++    bool cleaned = false;
++    auto clean_up = [&]() {
++        if (cleaned) return;
++        cleaned = true;
++        shutdown.clear();
+         SRV_INF("%s: cleaning up before exit...\n", __func__);
+         // stop the session GC first, it finalizes live sessions and wakes pending readers
+         server_stream_session_manager_stop();
+@@ -695,8 +725,9 @@ static int server_run_instance(common_params & params, server_role & role, commo
+         ctx_http.stop();
+         ctx_server.terminate();
+         mcp_mgr.shutdown();
+-        llama_backend_free();
++        if (opts.jni_run_id == 0) llama_backend_free();
+     };
++    servllama::scope_exit cleanup_scope(clean_up);
+ 
+     // start the HTTP server before downloading and loading the model to be able to serve /health and /models/sse requests
+     if (!ctx_http.start()) {
+@@ -777,12 +808,14 @@ static int server_run_instance(common_params & params, server_role & role, commo
+         notify_status(SERVER_MODEL_STATUS_LOADED, data);
+     }
+ 
+-    shutdown_handler = [&](int) {
++    shutdown.set([&](int) {
+         sse_stopping.store(true);
+-        mcp_mgr.shutdown();
++        // JNI stop only wakes inference. Joining and MCP cleanup belong to
++        // the server worker, keeping the stop callback short and repeatable.
++        if (opts.jni_run_id == 0) mcp_mgr.shutdown();
+         // this will unblock start_loop()
+         ctx_server.terminate();
+-    };
++    });
+ 
+     if (opts.install_signal_handlers) {
+         server_install_signal_handlers();
+@@ -880,6 +913,10 @@ int llama_server(int argc, char ** argv) {
+ 
+     common_init();
+ 
++    is_terminating.clear();
++    shutdown_handler = nullptr;
++    servllama::scope_exit stream_scope([] { server_stream_session_manager_stop(); });
++
+     // start the stream session manager GC right after common init, before any HTTP route can
+     // touch it. lifecycle is symmetric, stop_gc() runs in clean_up() before backend free
+     server_stream_session_manager_start();
+@@ -907,3 +944,186 @@ int llama_server(common_params & params, int argc, char ** argv) {
+     server_role role;
+     return server_run(params, argc, argv, role, opts);
+ }
++
++// JNI entry points intentionally do not install signal handlers, change the
++// process locale, redirect stdout/stderr, or invoke CLI actions.
++int servllama_server_abi(void) { return SERVLLAMA_JNI_ABI; }
++uint64_t servllama_server_current_run(void) { return jni_control.current_run(); }
++
++int servllama_server_prepare(uint64_t run_id) {
++    return jni_control.prepare(run_id) ? 1 : 0;
++}
++
++int servllama_server_abandon(uint64_t run_id) {
++    return jni_control.finish(run_id, true) ? 1 : 0;
++}
++
++int servllama_server_stop(uint64_t run_id) {
++    return jni_control.stop(run_id) ? 1 : 0;
++}
++
++#if !defined(_WIN32)
++struct server_adsp_path {
++    bool had_value;
++    std::string previous;
++    explicit server_adsp_path(const char * dir) {
++        const char * value = std::getenv("ADSP_LIBRARY_PATH");
++        had_value = value != nullptr;
++        if (had_value) previous = value;
++        const std::string path = std::string(dir) + ";" + (had_value ? previous :
++            "/vendor/lib/rfsa/adsp;/vendor/dsp;/system/lib/rfsa/adsp;/dsp");
++        if (setenv("ADSP_LIBRARY_PATH", path.c_str(), 1) != 0) {
++            throw std::runtime_error("ADSP environment unavailable");
++        }
++    }
++    ~server_adsp_path() {
++        if (had_value) setenv("ADSP_LIBRARY_PATH", previous.c_str(), 1);
++        else unsetenv("ADSP_LIBRARY_PATH");
++    }
++};
++
++static std::string server_driver_status(const char * library) {
++    // The runtime mutex serializes probes. Keep successful clients loaded:
++    // FastRPC may initialize/cache its DSP path and must not churn constructors.
++    static std::unordered_map<std::string, void *> clients;
++    if (clients.count(library) != 0) return "loaded";
++    void * handle = dlopen(library, RTLD_NOW | RTLD_LOCAL);
++    if (handle != nullptr) {
++        clients.emplace(library, handle);
++        return "loaded";
++    }
++    const char * error = dlerror();
++    const std::string text = error == nullptr ? "" : error;
++    if (text.find("not accessible") != std::string::npos || text.find("namespace") != std::string::npos) {
++        return "namespace_denied";
++    }
++    if (text.find("cannot locate symbol") != std::string::npos) return "symbol_missing";
++    if (text.find("not found") != std::string::npos) return "not_found";
++    return "load_failed";
++}
++#endif
++
++static void server_jni_logging() {
++    common_init();
++    // Keep process-wide stdout/stderr untouched. Probes remain quiet; runs
++    // install their own scoped sink below.
++    common_log_set_stdo(common_log_main(), false);
++    common_log_set_verbosity_thold(-1);
++    ggml_log_set(common_log_default_callback, nullptr);
++}
++
++class server_jni_log_scope {
++public:
++    server_jni_log_scope(uint64_t id, servllama_log_callback callback, void * data)
++        : sink_(id, callback, data) {
++        server_jni_logging();
++        common_log_set_callback(common_log_main(), callback ? receive : nullptr, this);
++        common_log_set_verbosity_thold(LOG_LEVEL_INFO);
++        llama_log_set(common_log_default_callback, nullptr);
++        ggml_log_set(common_log_default_callback, nullptr);
++    }
++
++    ~server_jni_log_scope() {
++        // Drains pending messages and joins in-flight callbacks before the
++        // JNI host releases its Java reference or a new run can be prepared.
++        common_log_set_callback(common_log_main(), nullptr, nullptr);
++        try { sink_.flush(); } catch (...) { }
++        common_log_set_verbosity_thold(-1);
++    }
++
++private:
++    static void receive(ggml_log_level level, const char * text, void * data) {
++        const int mapped = level == GGML_LOG_LEVEL_ERROR ? SERVLLAMA_LOG_ERROR :
++                           level == GGML_LOG_LEVEL_WARN ? SERVLLAMA_LOG_WARNING :
++                           level == GGML_LOG_LEVEL_DEBUG ? SERVLLAMA_LOG_DEBUG : SERVLLAMA_LOG_INFO;
++        static_cast<server_jni_log_scope *>(data)->sink_.write(mapped, text, level == GGML_LOG_LEVEL_CONT);
++    }
++
++    servllama::jni_log_sink sink_;
++};
++
++int servllama_server_run(uint64_t run_id, int argc, char ** argv, const char * native_library_dir,
++                        servllama_log_callback log_callback, void * log_data) {
++    if (!jni_control.enter(run_id)) return 75;
++    servllama::scope_exit finish_scope([&] { jni_control.finish(run_id); });
++    std::unique_lock<std::mutex> lock(jni_runtime_mutex, std::try_to_lock);
++    if (!lock.owns_lock()) return 75;
++    if (jni_control.stopped(run_id)) return 130;
++    if (native_library_dir == nullptr || native_library_dir[0] != '/') return 64;
++    try {
++#if !defined(_WIN32)
++        server_adsp_path adsp(native_library_dir);
++#endif
++        server_jni_log_scope logging(run_id, log_callback, log_data);
++        ggml_backend_load_all_from_path(native_library_dir);
++
++        common_params params;
++        if (!common_params_parse_jni(argc, argv, params, LLAMA_EXAMPLE_SERVER) ||
++                params.model.path.empty()) {
++            return 64;
++        }
++        if (jni_control.stopped(run_id)) return 130;
++
++        bool backend_initialized = false;
++        servllama::scope_exit runtime_scope([&] {
++            server_stream_session_manager_stop();
++            if (backend_initialized) llama_backend_free();
++            common_log_flush(common_log_main());
++        });
++        server_stream_session_manager_start();
++        llama_backend_init();
++        backend_initialized = true;
++        llama_numa_init(params.numa);
++
++        server_run_opts opts;
++        opts.install_signal_handlers = false;
++        opts.resolve_model = false;
++        opts.jni_run_id = run_id;
++        server_role role;
++        return server_run(params, argc, argv, role, opts);
++    } catch (...) {
++        return 70;
++    }
++}
++
++int servllama_server_probe(const char * native_library_dir, char * output, size_t capacity) {
++    std::unique_lock<std::mutex> lock(jni_runtime_mutex, std::try_to_lock);
++    if (!lock.owns_lock() || jni_control.busy()) return 75;
++    if (native_library_dir == nullptr || native_library_dir[0] != '/' || output == nullptr || capacity == 0) return 64;
++    try {
++#if !defined(_WIN32)
++        server_adsp_path adsp(native_library_dir);
++#endif
++        server_jni_logging();
++        std::string result = "JNI driver libraries:\n";
++#if !defined(_WIN32)
++        for (const char * library : {"libOpenCL.so", "libcdsprpc.so"}) {
++            result += std::string("  ") + library + ": " + server_driver_status(library) + "\n";
++        }
++#endif
++        ggml_backend_load_all_from_path(native_library_dir);
++        result += "Available devices:\n";
++        bool found = false;
++        for (size_t i = 0; i < ggml_backend_dev_count(); ++i) {
++            auto * dev = ggml_backend_dev_get(i);
++            if (ggml_backend_dev_type(dev) == GGML_BACKEND_DEVICE_TYPE_CPU) continue;
++            // Device metadata only. Bound and flatten it before exporting.
++            auto safe = [](const char * text) {
++                std::string value = text == nullptr ? "" : text;
++                value.resize(std::min<size_t>(value.size(), 160));
++                for (char & c : value) {
++                    if (static_cast<unsigned char>(c) < 32 || static_cast<unsigned char>(c) > 126) c = '?';
++                }
++                return value;
++            };
++            result += "  " + safe(ggml_backend_dev_name(dev)) + ": " + safe(ggml_backend_dev_description(dev)) + "\n";
++            found = true;
++        }
++        if (!found) result += "  (none)\n";
++        if (result.size() + 1 > capacity) return 64;
++        std::memcpy(output, result.c_str(), result.size() + 1);
++        return 0;
++    } catch (...) {
++        return 70;
++    }
++}

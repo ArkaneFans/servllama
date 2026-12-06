@@ -348,10 +348,11 @@ class ServerConfigProvider extends ChangeNotifier {
 
   Future<void> loadLlamaCppBackends({
     bool force = false,
-    bool allowProcess = true,
+    bool allowNativeProbe = true,
   }) async {
     if (_loadingLlamaCppBackends || _disposed) return;
-    if (!allowProcess && _llamaCppDeviceProbeService.cached == null && !force) {
+    if (!allowNativeProbe &&
+        (_llamaCppDeviceProbeService.cached == null || force)) {
       return;
     }
     _loadingLlamaCppBackends = true;
@@ -362,11 +363,12 @@ class ServerConfigProvider extends ChangeNotifier {
       _llamaCppBackendError = _llamaCppProbe.error;
     } catch (error) {
       _llamaCppProbe = LlamaCppDeviceProbeResult.cpuOnly;
-      _llamaCppBackendError = error.toString();
-      AppLogger.instance.warning(
-        'llama.cpp backend probe failed: $error',
+      _llamaCppBackendError = error.runtimeType.toString();
+      AppLogger.instance.event(
+        'llama.jni.probe_failed',
         channel: LogChannel.engine,
-        inMemory: true,
+        level: LogLevel.warning,
+        fields: AppLogger.errorFields(error),
       );
     } finally {
       _loadingLlamaCppBackends = false;

@@ -529,7 +529,10 @@ class _ControllableLlamaServerService implements LlamaServerService {
   void initForegroundTask() {}
 
   @override
-  Future<bool> startServer({List<String>? args}) async {
+  Future<bool> startServer({
+    List<String>? args,
+    LlamaCppBackend backend = LlamaCppBackend.cpu,
+  }) async {
     final started = await (startCompleter?.future ?? Future<bool>.value(true));
     if (started) {
       _isRunning = true;
@@ -548,7 +551,10 @@ class _ControllableLlamaServerService implements LlamaServerService {
 
 class _FailingLlamaServerService extends _ControllableLlamaServerService {
   @override
-  Future<bool> startServer({List<String>? args}) async => false;
+  Future<bool> startServer({
+    List<String>? args,
+    LlamaCppBackend backend = LlamaCppBackend.cpu,
+  }) async => false;
 }
 
 class _FixedModelStoragePaths extends LocalModelRepository {

@@ -39,15 +39,28 @@ android {
         targetSdk = 35
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        externalNativeBuild {
+            cmake {
+                arguments += listOf("-DANDROID_STL=c++_static", "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 
     packaging {
         jniLibs {
-            // llama-server is executed as a child process, so the libraries
-            // must exist as real files in nativeLibraryDir.
+            // CPU executes llama-server; FastRPC reads extracted DSP skels.
+            // Both need real files in nativeLibraryDir.
             useLegacyPackaging = true
-            // DSP kernels are Hexagon ELFs; the Android NDK must not strip them.
-            keepDebugSymbols += "**/libggml-htp-*.so"
+            // These libraries are stripped by the native build; the Android
+            // NDK cannot strip Hexagon DSP ELFs.
+            keepDebugSymbols += setOf("**/libggml*.so", "**/libllama*.so", "**/libmtmd.so")
         }
         resources {
             excludes += setOf(
@@ -92,6 +105,10 @@ android {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
 }
 
 val verifySpeechNative by tasks.registering {
