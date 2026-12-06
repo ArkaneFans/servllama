@@ -5,10 +5,13 @@ JNI lifecycle, device probe and logging interfaces. Android/Gradle builds the
 application bridge separately. See [the integration design](../../docs/engineering/llama-jni-backends.md)
 for runtime ownership and backend behavior.
 
+The patch targets v1.1.1 and preserves the upstream model-state SSE cleanup.
+The UI build supports `ui/apps/chat` and the earlier `tools/ui` layout.
+
 ## CI build and import
 
 Run `.github/workflows/build-llama-server-android.yml` manually with
-`llama_cpp_tag`: a tag, branch or commit, defaulting to `v1.0.0`. CI records the
+`llama_cpp_tag`: a tag, branch or commit, defaulting to `v1.1.1`. CI records the
 requested ref and actual commit, applies the JNI patch, builds the matching Web
 UI from its lockfile, then builds CPU, OpenCL, Hexagon and DSP skels in the
 Snapdragon toolchain image. The workflow and native manifest define the runtime
@@ -22,7 +25,7 @@ Copy these archive directories over the matching ServLlama checkout:
 
 - `android/app/src/main/jniLibs/arm64-v8a/`
 - `assets/bin/llama_server_manifest.json`
-- `native/llama/source.json` and `android-arm64-v8a.json`
+- `native/llama/source.json`, `android-arm64-v8a.json` and `accelerators.android-arm64-v8a.json`
 
 `assets/bin/llama_server_manifest.json` contains only the llama.cpp version for
 display in the application. Update it when importing a new bundle. The native manifest

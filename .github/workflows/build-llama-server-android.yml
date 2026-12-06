@@ -6,7 +6,7 @@ on:
       llama_cpp_tag:
         description: llama.cpp tag, branch or commit to build.
         required: true
-        default: v1.0.0
+        default: v1.1.1
         type: string
 
 permissions:
@@ -53,8 +53,10 @@ jobs:
           pin.update(commit=commit, ref=requested, version=f"{requested}+servllama-jni.1")
           source.write_text(json.dumps(pin, indent=2) + "\n", encoding="utf-8")
           label = re.sub(r"[^A-Za-z0-9._-]+", "-", requested)
+          ui = "ui/apps/chat" if Path("native-cache/llama.cpp/ui/apps/chat/package.json").is_file() else "tools/ui"
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               print(f"commit={commit}", file=output)
+              print(f"ui_path=native-cache/llama.cpp/{ui}", file=output)
               print(f"bundle_name=llama-server-{label}-servllama-jni.1-{commit[:8]}-android-arm64-v8a", file=output)
           PY
 
@@ -66,7 +68,7 @@ jobs:
         with:
           node-version: 22.21.0
           cache: npm
-          cache-dependency-path: native-cache/llama.cpp/tools/ui/package-lock.json
+          cache-dependency-path: ${{ steps.source.outputs.ui_path }}/package-lock.json
 
       - name: Build the matching server Web UI
         run: python3 tool/build_llama_ui.py native-cache/llama.cpp
@@ -108,6 +110,7 @@ jobs:
           mkdir -p "${bundle_root}/assets/bin" "${bundle_root}/native/llama"
           cp assets/bin/llama_server_manifest.json "${bundle_root}/assets/bin/"
           cp native/llama/source.json native/llama/android-arm64-v8a.json "${bundle_root}/native/llama/"
+          cp native/llama/accelerators.android-arm64-v8a.json "${bundle_root}/native/llama/"
           cp native-cache/llama.cpp/LICENSE "${bundle_root}/LLAMA_CPP_LICENSE"
           (
             cd "${bundle_root}"

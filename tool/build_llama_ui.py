@@ -10,15 +10,23 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def ui_directory(source):
+    chat = source / "ui/apps/chat"
+    return chat if (chat / "package.json").is_file() else source / "tools/ui"
+
+
 def build(source):
     pin = json.loads((ROOT / "native/llama/source.json").read_text(encoding="utf-8"))
     commit = subprocess.check_output(["git", "-C", str(source), "rev-parse", "HEAD"], text=True).strip()
     if commit != pin["commit"]:
         raise ValueError("UI source does not match the pinned llama.cpp revision")
-    ui = source / "tools/ui"
+    ui = ui_directory(source)
     npm = "npm.cmd" if os.name == "nt" else "npm"
     environment = {**os.environ, "LLAMA_BUILD_NUMBER": commit[:7], "LLAMA_UI_OUT_DIR": str(ui / "dist")}
-    subprocess.run([npm, "ci", "--no-audit", "--no-fund"], cwd=ui, env=environment, check=True)
+    # The chat app uses SvelteKit 3 while some tooling still declares Kit 2
+    # peers. Install the committed lockfile without resolving extra peers.
+    peer_args = ["--legacy-peer-deps"] if ui == source / "ui/apps/chat" else []
+    subprocess.run([npm, "ci", "--no-audit", "--no-fund", *peer_args], cwd=ui, env=environment, check=True)
     subprocess.run([npm, "run", "build"], cwd=ui, env=environment, check=True)
     if not (ui / "dist/index.html").is_file():
         raise ValueError("UI build produced no index.html")

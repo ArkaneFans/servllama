@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 
 from verify_android_bundle import JNI_SERVER_EXPORTS, SYSTEM_LIBRARIES, elf_dynamic, elf_loads
+from build_llama_ui import ui_directory
 
 ROOT = Path(__file__).resolve().parents[1]
 ACCELERATORS = ROOT / "native/llama/accelerators.android-arm64-v8a.json"
@@ -71,7 +72,7 @@ def write_manifest(directory, ndk, build_dir, source, accelerators_rebuilt=False
             raise ValueError(f"Missing dependencies for {library['name']}: {sorted(missing)}")
     ndk_properties = dict(line.split(" = ", 1) for line in
                           (ndk / "source.properties").read_text().splitlines() if " = " in line)
-    ui = source / "tools/ui"
+    ui = ui_directory(source)
     ui_build = json.loads((ui / ".servllama-build.json").read_text(encoding="utf-8-sig"))
     if ui_build["sourceCommit"] != pin["commit"] or ui_build["packageLockSha256"] != digest(ui / "package-lock.json"):
         raise ValueError("Server UI does not match the pinned source/dependencies")
@@ -113,6 +114,14 @@ def write_manifest(directory, ndk, build_dir, source, accelerators_rebuilt=False
     }
     target = ROOT / "native/llama/android-arm64-v8a.json"
     target.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    if accelerators_rebuilt:
+        ACCELERATORS.write_text(json.dumps({
+            "schemaVersion": 1,
+            "source": {"bundleVersion": pin["version"].split("+servllama-jni.", 1)[0],
+                       "hostBuildCommit": pin["commit"], **manifest["accelerators"]},
+            "libraries": [library for library in libraries
+                          if library["provenance"] == "rebuilt-accelerator"],
+        }, indent=2) + "\n", encoding="utf-8")
     (ROOT / "assets/bin/llama_server_manifest.json").write_text(json.dumps({
         "version": pin["version"].split("+servllama-jni.", 1)[0],
     }, indent=2) + "\n", encoding="utf-8")

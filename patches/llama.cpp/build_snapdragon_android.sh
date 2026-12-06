@@ -16,7 +16,9 @@ cd "${src}"
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 app="$(cd "${script_dir}/../.." && pwd)"
 python3 "${app}/tool/prepare_llama_jni.py" "${src}"
-test -s "${src}/tools/ui/dist/index.html"
+ui_dir="${src}/ui/apps/chat"
+[[ -d "${ui_dir}" ]] || ui_dir="${src}/tools/ui"
+test -s "${ui_dir}/dist/index.html"
 
 : "${ANDROID_NDK_ROOT:?ANDROID_NDK_ROOT is empty}"
 : "${HEXAGON_SDK_ROOT:?HEXAGON_SDK_ROOT is empty}"
@@ -36,6 +38,9 @@ echo "HEXAGON_TOOLS_ROOT=${HEXAGON_TOOLS_ROOT}"
 echo "OPENCL_SDK_ROOT=${OPENCL_SDK_ROOT-<unset>}"
 
 configure_log="${src}/build-snapdragon-configure.log"
+dev_build=ON
+source_tag="$(git describe --tags --exact-match HEAD 2>/dev/null || true)"
+[[ "${source_tag}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] && dev_build=OFF
 stdbuf -oL -eL cmake --preset arm64-android-servllama-release -B build-snapdragon \
   -DGGML_NATIVE=OFF \
   -DANDROID_STL=c++_static \
@@ -43,6 +48,7 @@ stdbuf -oL -eL cmake --preset arm64-android-servllama-release -B build-snapdrago
   -DLLAMA_BUILD_APP=OFF \
   -DLLAMA_BUILD_EXAMPLES=OFF \
   -DLLAMA_BUILD_SERVER=ON \
+  -DLLAMA_BUILD_IS_DEV="${dev_build}" \
   -DLLAMA_SUBPROCESS=OFF \
   -DLLAMA_BUILD_UI=OFF \
   -DLLAMA_USE_PREBUILT_UI=OFF \
@@ -59,7 +65,7 @@ if ! grep -q "Including Hexagon backend" "${configure_log}"; then
   exit 1
 fi
 
-cmake --build build-snapdragon -j "$(nproc)"
+cmake --build build-snapdragon -j "${BUILD_JOBS:-$(nproc)}"
 cmake --install build-snapdragon --prefix pkg-snapdragon/llama.cpp
 
 prefix="${src}/pkg-snapdragon/llama.cpp"

@@ -14,11 +14,16 @@ app="$(cd "${script_dir}/../.." && pwd)"
 
 python3 "${app}/tool/prepare_llama_jni.py" "${src}"
 python3 "${app}/tool/write_llama_native_manifest.py" --verify-accelerators "${dest}"
-if [[ ! -f "${src}/tools/ui/dist/index.html" ]]; then
+ui_dir="${src}/ui/apps/chat"
+[[ -d "${ui_dir}" ]] || ui_dir="${src}/tools/ui"
+if [[ ! -f "${ui_dir}/dist/index.html" ]]; then
     echo "Build the pinned server UI with tool/build_llama_ui.ps1 before rebuilding the JNI host." >&2
     exit 1
 fi
 
+dev_build=ON
+source_tag="$(git -C "${src}" describe --tags --exact-match HEAD 2>/dev/null || true)"
+[[ "${source_tag}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] && dev_build=OFF
 "${cmake_bin}" -S "${src}" -B "${build}" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK_ROOT}/build/cmake/android.toolchain.cmake" \
@@ -32,6 +37,7 @@ fi
     -DLLAMA_OPENSSL=OFF -DLLAMA_SUBPROCESS=OFF \
     -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_APP=OFF \
     -DLLAMA_BUILD_TOOLS=ON -DLLAMA_BUILD_SERVER=ON \
+    -DLLAMA_BUILD_IS_DEV="${dev_build}" \
     -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF
 
 # Dynamic CPU variants are dependencies of ggml, hence of llama-server.
