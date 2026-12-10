@@ -948,7 +948,7 @@
   "v2SearchUnavailable": "暂时无法搜索，请检查网络或切换供应商。",
   "v2SearchRateLimited": "搜索服务限制了请求频率，请稍后重试或切换供应商。",
   "v2SearchChallenge": "搜索服务要求验证或限制了本次访问，请稍后重试或切换供应商。",
-  "v2SearchInvalidResponse": "搜索服务返回了无法识别的页面，请稍后重试或切换供应商。",
+  "v2SearchInvalidResponse": "搜索服务返回了无法识别的结果，请稍后重试或切换供应商。",
   "v2SearchTooLarge": "搜索响应超过大小限制，请使用更具体的搜索词重试。",
   "v2SearchTimeout": "搜索超时，请稍后重试或切换供应商。",
   "v2SearchOpenFailed": "无法打开此来源链接。",
@@ -1097,7 +1097,16 @@
   "v2MigrationVerifying": "校验模型和下载记录",
   "v2MigrationComplete": "数据升级完成，正在完成启动…",
   "v2MigrationRecords": "当前步骤：{completed} / {total} 条记录",
-  "@v2MigrationRecords": {"placeholders": {"completed": {"type": "int"}, "total": {"type": "int"}}},
+  "@v2MigrationRecords": {
+    "placeholders": {
+      "completed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "migrationSetupTitle": "升级本地数据",
   "migrationSetupSubtitle": "将旧版聊天、模型记录和下载任务迁移到新的 SQLite 存储。",
   "migrationStorageHive": "Hive",
@@ -1266,11 +1275,29 @@
   "modelExternalHelp": "仅保存本地路径，不复制文件。移动或删除原文件后，加载可能失败。",
   "modelExternalTag": "外部",
   "modelExternalAdded": "已添加外部模型：{modelName}",
-  "@modelExternalAdded": {"placeholders": {"modelName": {"type": "String"}}},
+  "@modelExternalAdded": {
+    "placeholders": {
+      "modelName": {
+        "type": "String"
+      }
+    }
+  },
   "modelExternalAddFailed": "添加外部模型失败：{error}",
-  "@modelExternalAddFailed": {"placeholders": {"error": {"type": "String"}}},
+  "@modelExternalAddFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "modelExternalRemoved": "已移除模型引用：{modelName}",
-  "@modelExternalRemoved": {"placeholders": {"modelName": {"type": "String"}}},
+  "@modelExternalRemoved": {
+    "placeholders": {
+      "modelName": {
+        "type": "String"
+      }
+    }
+  },
   "modelExternalRemove": "移除引用",
   "modelExternalRemoveHelp": "从 ServLlama 移除这条引用？不会删除原文件。",
   "modelStoragePermissionRequired": "选择外部模型需要存储访问权限。Android 11 及以上请在系统设置中开启「允许管理所有文件」。",
@@ -1282,7 +1309,50 @@
   "chatTimelineTitle": "执行轨迹",
   "chatTimelineCollapse": "收起执行轨迹",
   "chatTimelineExpand": "显示前面的 {count} 个步骤",
-  "@chatTimelineExpand": {"placeholders": {"count": {"type": "int"}}},
+  "@chatTimelineExpand": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatTimelineDuration": "{seconds} 秒",
-  "@chatTimelineDuration": {"placeholders": {"seconds": {"type": "String"}}}
+  "@chatTimelineDuration": {
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "searchServices": "搜索服务",
+  "searchAddService": "添加搜索服务",
+  "searchManageServices": "管理搜索服务",
+  "searchServicesDescription": "配置网络搜索供应商，当前服务由所有助手共享。",
+  "searchServicesEmpty": "尚未配置搜索服务，请添加供应商。",
+  "searchCurrentService": "当前服务",
+  "searchUseService": "设为当前服务",
+  "searchDeleteConfirm": "删除“{name}”？若正在使用，删除后需要重新选择搜索服务。",
+  "@searchDeleteConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "searchCommonOptions": "通用设置",
+  "searchServiceConfiguration": "服务配置",
+  "searchServiceUrl": "服务地址",
+  "searchSearxngHint": "填写实例基础地址，实例需要启用 JSON 搜索结果。",
+  "searchDepth": "搜索深度",
+  "searchDepthBasic": "基础",
+  "searchDepthAdvanced": "深入",
+  "searchNoCredentials": "使用公开搜索页面，无需 API Key。",
+  "searchProviderDocumentation": "供应商文档 / 获取 API Key",
+  "searchTest": "搜索测试",
+  "searchQueryHint": "输入搜索关键词",
+  "searchConfigurationInvalid": "请检查服务名称、地址和 API Key。",
+  "searchPickerDescription": "允许模型使用所选服务搜索网络。此开关由当前助手的所有会话共享。",
+  "searchModelUnsupported": "请选择支持工具调用的模型以使用网络搜索。",
+  "searchOff": "关闭",
+  "searchSelectService": "请选择搜索服务，或前往设置添加。"
 }

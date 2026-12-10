@@ -29,6 +29,7 @@ import 'package:servllama/features/chat/providers/chat_provider.dart';
 import 'package:servllama/features/downloads/providers/download_provider.dart';
 import 'package:servllama/features/downloads/providers/model_discovery_provider.dart';
 import 'package:servllama/l10n/generated/app_localizations.dart';
+import 'package:servllama/features/search/providers/search_provider.dart';
 
 class ServLlamaApp extends StatefulWidget {
   const ServLlamaApp({super.key, this.scope});
@@ -71,6 +72,7 @@ class _ServLlamaAppState extends State<ServLlamaApp> {
             dispose: (_, cache) => cache.dispose(),
           ),
           Provider(create: (_) => AppInfoService()),
+          ChangeNotifierProvider(create: (_) => SearchProvider()),
           if (AgentToolService.current != null)
             ChangeNotifierProvider.value(value: AgentToolService.current!),
           ChangeNotifierProvider(

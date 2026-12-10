@@ -1,3 +1,4 @@
+import 'package:servllama/features/search/repositories/search_repository.dart';
 import 'package:servllama/core/providers/engine_runtime_provider.dart';
 import 'package:servllama/features/assistants/models/assistant.dart';
 import 'package:servllama/features/assistants/providers/assistant_provider.dart';
@@ -84,6 +85,19 @@ class ChatProvider extends ChangeNotifier {
 
   ReasoningLevel get reasoningLevel =>
       currentAssistant?.reasoningLevel ?? ReasoningLevel.auto;
+
+  bool get searchEnabled => currentAssistant?.searchEnabled ?? false;
+
+  Future<void> setSearchEnabled(bool enabled) async {
+    if (!canManageSessions) return;
+    final assistant = currentAssistant;
+    if (assistant == null) throw StateError('Assistant unavailable');
+    await _changeConversation(
+      () => _assistants!.updateAssistant(assistant.id, {
+        'searchEnabled': enabled,
+      }),
+    );
+  }
 
   ModelCapabilities get targetCapabilities {
     final target = currentTarget;
@@ -322,6 +336,7 @@ class ChatProvider extends ChangeNotifier {
     }
     final modelId = remote ? target.modelId! : targetAsset!.runtimeId;
     final key = remote ? connection.apiKey : runtime.apiKey;
+    final repository = await assistants.repository;
     return ChatRunConfig(
       assistant: copy,
       connection: remote
@@ -334,6 +349,12 @@ class ChatProvider extends ChangeNotifier {
       modelId: modelId,
       isLocal: !remote,
       target: target,
+      search: copy.searchEnabled
+          ? await SearchRepository(
+              repository.db,
+              preferences: repository.preferences,
+            ).execution()
+          : null,
     );
   }
 

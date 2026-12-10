@@ -1,36 +1,4 @@
-enum WebSearchProvider { bing, duckduckgo }
-
-class WebSearchOptions {
-  const WebSearchOptions({
-    this.provider = WebSearchProvider.bing,
-    this.maxResults = 5,
-  });
-
-  final WebSearchProvider provider;
-  final int maxResults;
-
-  void validate() {
-    if (maxResults < 1 || maxResults > 10) {
-      throw const FormatException(
-        'Search result limit must be between 1 and 10',
-      );
-    }
-  }
-
-  Map<String, dynamic> toJson() => {
-    'provider': provider.name,
-    'maxResults': maxResults,
-  };
-
-  factory WebSearchOptions.fromJson(Map<String, dynamic> json) {
-    final options = WebSearchOptions(
-      provider: WebSearchProvider.values.byName(json['provider'] ?? 'bing'),
-      maxResults: json['maxResults'] ?? 5,
-    );
-    options.validate();
-    return options;
-  }
-}
+enum WebSearchProvider { bing, duckduckgo, tavily, searxng }
 
 class WebSearchItem {
   const WebSearchItem({
@@ -68,7 +36,6 @@ class WebSearchResult {
   final List<WebSearchItem> items;
 
   Map<String, dynamic> toJson() => {
-    'provider': provider.name,
     'query': query,
     'retrievedAt': retrievedAt.toUtc().toIso8601String(),
     'items': items.map((item) => item.toJson()).toList(),

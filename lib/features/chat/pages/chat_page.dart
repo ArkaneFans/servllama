@@ -1,3 +1,4 @@
+import 'package:servllama/features/search/widgets/search_picker.dart';
 import 'package:servllama/features/server/pages/server_page.dart';
 import 'package:servllama/shared/widgets/app_message.dart';
 import 'package:servllama/shared/widgets/app_scaffold.dart';
@@ -829,6 +830,19 @@ class _ChatInputPanel extends StatelessWidget {
           modelIcon: snapshot.modelIcon,
           supportsThinking: snapshot.supportsThinking,
           reasoningLevel: snapshot.reasoningLevel,
+          searchEnabled: context.select<ChatProvider, bool>(
+            (p) => p.searchEnabled,
+          ),
+          onOpenSearch: !snapshot.canOpenModels
+              ? null
+              : () => showSearchPicker(
+                  context,
+                  enabled: provider.searchEnabled,
+                  supportsSearch:
+                      provider.currentTarget != null &&
+                      provider.targetCapabilities.supportsTools,
+                  onChanged: provider.setSearchEnabled,
+                ),
           onOpenReasoning: !snapshot.canOpenModels
               ? null
               : () {

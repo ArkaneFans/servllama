@@ -2232,7 +2232,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get v2SearchChallenge => '搜索服务要求验证或限制了本次访问，请稍后重试或切换供应商。';
 
   @override
-  String get v2SearchInvalidResponse => '搜索服务返回了无法识别的页面，请稍后重试或切换供应商。';
+  String get v2SearchInvalidResponse => '搜索服务返回了无法识别的结果，请稍后重试或切换供应商。';
 
   @override
   String get v2SearchTooLarge => '搜索响应超过大小限制，请使用更具体的搜索词重试。';
@@ -3072,4 +3072,78 @@ class AppLocalizationsZh extends AppLocalizations {
   String chatTimelineDuration(String seconds) {
     return '$seconds 秒';
   }
+
+  @override
+  String get searchServices => '搜索服务';
+
+  @override
+  String get searchAddService => '添加搜索服务';
+
+  @override
+  String get searchManageServices => '管理搜索服务';
+
+  @override
+  String get searchServicesDescription => '配置网络搜索供应商，当前服务由所有助手共享。';
+
+  @override
+  String get searchServicesEmpty => '尚未配置搜索服务，请添加供应商。';
+
+  @override
+  String get searchCurrentService => '当前服务';
+
+  @override
+  String get searchUseService => '设为当前服务';
+
+  @override
+  String searchDeleteConfirm(String name) {
+    return '删除“$name”？若正在使用，删除后需要重新选择搜索服务。';
+  }
+
+  @override
+  String get searchCommonOptions => '通用设置';
+
+  @override
+  String get searchServiceConfiguration => '服务配置';
+
+  @override
+  String get searchServiceUrl => '服务地址';
+
+  @override
+  String get searchSearxngHint => '填写实例基础地址，实例需要启用 JSON 搜索结果。';
+
+  @override
+  String get searchDepth => '搜索深度';
+
+  @override
+  String get searchDepthBasic => '基础';
+
+  @override
+  String get searchDepthAdvanced => '深入';
+
+  @override
+  String get searchNoCredentials => '使用公开搜索页面，无需 API Key。';
+
+  @override
+  String get searchProviderDocumentation => '供应商文档 / 获取 API Key';
+
+  @override
+  String get searchTest => '搜索测试';
+
+  @override
+  String get searchQueryHint => '输入搜索关键词';
+
+  @override
+  String get searchConfigurationInvalid => '请检查服务名称、地址和 API Key。';
+
+  @override
+  String get searchPickerDescription => '允许模型使用所选服务搜索网络。此开关由当前助手的所有会话共享。';
+
+  @override
+  String get searchModelUnsupported => '请选择支持工具调用的模型以使用网络搜索。';
+
+  @override
+  String get searchOff => '关闭';
+
+  @override
+  String get searchSelectService => '请选择搜索服务，或前往设置添加。';
 }

@@ -41,8 +41,8 @@ void main() {
   test(
     'release schema is known to Drift and rejects dangling ownership',
     () async {
-      expect(db.allTables.length, 15);
-      expect(db.schemaVersion, 3);
+      expect(db.allTables.length, 16);
+      expect(db.schemaVersion, 4);
       expect(
         (await db.query(
           'PRAGMA foreign_keys',

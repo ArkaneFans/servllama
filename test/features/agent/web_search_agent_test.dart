@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:servllama/core/database/app_database.dart';
 import 'package:servllama/core/logging/app_logger.dart';
 import 'package:servllama/features/agent/models/web_search.dart';
+import 'package:servllama/features/search/models/search_service_config.dart';
+import 'package:servllama/features/search/repositories/search_repository.dart';
 import 'package:servllama/features/agent/repositories/agent_repository.dart';
 import 'package:servllama/features/agent/services/agent_tool_service.dart';
 import 'package:servllama/features/agent/services/web_search_service.dart';
@@ -45,6 +47,14 @@ void main() {
     key: '',
     modelId: 'model',
     isLocal: true,
+    search: const SearchExecutionConfig(
+      SearchServiceConfig(
+        id: 'bing',
+        name: 'Bing',
+        provider: WebSearchProvider.bing,
+      ),
+      maxResults: 3,
+    ),
   );
   Future<void> reopen(String id, {bool tools = true}) async {
     await session.close();
@@ -83,10 +93,10 @@ void main() {
     assistant = const Assistant(
       id: 'assistant',
       name: 'Assistant',
-      tools: ['web_search'],
-      webSearch: WebSearchOptions(maxResults: 3),
+      searchEnabled: true,
     );
     await assistants.saveAssistant(assistant);
+    await SearchRepository(db).initialize();
     token = CancelToken();
     await seedAgentRun(db, 'run');
     session = await service.open('run', 'conversation', config(), token);
@@ -120,11 +130,10 @@ void main() {
       );
       final receipt = (await service.repository.history('conversation')).single;
       expect(receipt.state, 'succeeded');
-      expect(receipt.payload['search'], {'provider': 'bing', 'maxResults': 3});
-      expect(
-        config().snapshot()['assistant']['webSearch'],
-        receipt.payload['search'],
-      );
+      expect(receipt.payload, isNot(contains('search')));
+      expect(jsonDecode(result.text), isNot(contains('provider')));
+      expect(config().snapshot()['assistant']['searchEnabled'], isTrue);
+      expect(config().snapshot(), isNot(contains('search')));
       expect((await session.invoke(call)).text, result.text);
       expect(requests, 1);
     },
@@ -133,15 +142,13 @@ void main() {
   test(
     'search is never exposed without the assistant grant or provider tool support',
     () async {
-      assistant = assistant.changed({'tools': <String>[]});
+      assistant = assistant.changed({'searchEnabled': false});
       await assistants.saveAssistant(assistant);
       await reopen('disabled');
       expect(session.definitions, isEmpty);
       expect((await session.invoke(call)).isError, isTrue);
       expect(requests, 0);
-      assistant = assistant.changed({
-        'tools': ['web_search'],
-      });
+      assistant = assistant.changed({'searchEnabled': true});
       await assistants.saveAssistant(assistant);
       await reopen('unsupported', tools: false);
       expect(session.definitions, isEmpty);
@@ -151,58 +158,53 @@ void main() {
   );
 
   test(
-    'changing providers revokes the pending search rather than switching its destination',
+    'global provider changes apply next run and do not redirect an active search',
     () async {
       delayed = Completer<void>();
       started = Completer<void>();
-      final expectation = expectLater(
-        session.invoke(call),
-        throwsA(isA<DioException>()),
-      );
+      final result = session.invoke(call);
       await started!.future;
-      await assistants.saveAssistant(
-        assistant.changed({
-          'webSearch': const WebSearchOptions(
-            provider: WebSearchProvider.duckduckgo,
-          ).toJson(),
-        }),
-      );
+      await SearchRepository(db).select('duckduckgo');
       await service.revalidate();
-      await expectation;
-      expect(token.isCancelled, isTrue);
-      expect(requests, 1);
-      final receipt = (await service.repository.history('conversation')).single;
-      expect(receipt.state, 'cancelled');
-      expect(receipt.payload['search']['provider'], 'bing');
+      expect(token.isCancelled, isFalse);
+      delayed!.complete();
+      expect((await result).isError, isFalse);
+      expect(
+        (await SearchRepository(db).execution())!.service.id,
+        'duckduckgo',
+      );
+      expect(config().search!.service.id, 'bing');
     },
   );
 
+  test('revoking the assistant switch cancels a pending search', () async {
+    delayed = Completer<void>();
+    started = Completer<void>();
+    final expectation = expectLater(
+      session.invoke(call),
+      throwsA(isA<DioException>()),
+    );
+    await started!.future;
+    await assistants.saveAssistant(assistant.changed({'searchEnabled': false}));
+    await service.revalidate();
+    await expectation;
+    expect(token.isCancelled, isTrue);
+    expect(requests, 1);
+    expect(
+      (await service.repository.history('conversation')).single.state,
+      'cancelled',
+    );
+  });
+
   test(
-    'legacy assistants keep search disabled; settings persist and limit edits apply next run',
+    'deleting the service returns a tool error without issuing a request',
     () async {
-      final legacy = Assistant.fromJson({
-        'id': 'legacy',
-        'name': 'Old assistant',
-      });
-      expect(legacy.tools, isEmpty);
-      expect(legacy.webSearch.provider, WebSearchProvider.bing);
-      expect(legacy.webSearch.maxResults, 5);
-      final updated = assistant.changed({
-        'webSearch': const WebSearchOptions(maxResults: 8).toJson(),
-      });
-      await assistants.saveAssistant(updated);
-      expect((await assistants.assistants()).single.webSearch.maxResults, 8);
-      expect(config().authorizedBy(updated, null), isTrue);
-      expect(config().assistant.webSearch.maxResults, 3);
-      await expectLater(
-        assistants.saveAssistant(
-          Assistant(
-            id: 'bad',
-            name: 'Bad',
-            webSearch: const WebSearchOptions(maxResults: 50),
-          ),
-        ),
-        throwsFormatException,
+      await SearchRepository(db).delete('bing');
+      expect((await session.invoke(call)).isError, isTrue);
+      expect(requests, 0);
+      expect(
+        (await service.repository.history('conversation')).single.state,
+        'failed',
       );
     },
   );

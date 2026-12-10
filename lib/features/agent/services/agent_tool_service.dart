@@ -369,7 +369,9 @@ class ToolSession {
     definitions.addAll(
       _builtins.where(
         (t) =>
-            config.assistant.tools.contains(t.name) ||
+            (t.name == 'web_search'
+                ? config.assistant.searchEnabled
+                : config.assistant.tools.contains(t.name)) ||
             (t.name == 'read_skill' && _skills.isNotEmpty),
       ),
     );
@@ -491,8 +493,6 @@ class ToolSession {
         'displayName': remote.tool['name'],
         'serverName': remote.server.name,
       },
-      if (call.name == 'web_search')
-        'search': config.assistant.webSearch.toJson(),
     };
     var state = 'prepared';
     final executionWatch = Stopwatch();
@@ -571,9 +571,17 @@ class ToolSession {
       Object? result;
       switch (call.name) {
         case 'web_search':
+          final search = config.search;
+          if (search == null) throw StateError('Select a search service');
+          final exists = await owner.repository.db.query(
+            'SELECT id FROM search_services WHERE id=?',
+            [search.service.id],
+          );
+          if (exists.isEmpty) throw StateError('Search service deleted');
           result = (await owner.webSearch.search(
             call.arguments['query'] as String,
-            options: config.assistant.webSearch,
+            service: search.service,
+            maxResults: search.maxResults,
             limit: call.arguments['limit'] as int?,
             cancelToken: token,
             runId: runId,

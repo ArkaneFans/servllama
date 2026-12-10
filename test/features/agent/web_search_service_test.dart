@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:servllama/core/logging/app_logger.dart';
 import 'package:servllama/features/agent/models/web_search.dart';
+import 'package:servllama/features/search/models/search_service_config.dart';
 import 'package:servllama/features/agent/services/web_search_service.dart';
 
 import 'web_search_test_support.dart';
@@ -28,7 +29,12 @@ void main() {
     final service = WebSearchService(dio: dio, logger: logger);
     return service.search(
       'test query',
-      options: WebSearchOptions(provider: provider, maxResults: maxResults),
+      service: SearchServiceConfig(
+        id: 'test',
+        name: 'Search',
+        provider: provider,
+      ),
+      maxResults: maxResults,
       cancelToken: CancelToken(),
       limit: limit,
     );
@@ -171,7 +177,11 @@ void main() {
     final service = WebSearchService(dio: dio, logger: logger);
     await service.search(
       'test',
-      options: const WebSearchOptions(),
+      service: const SearchServiceConfig(
+        id: 'bing',
+        name: 'Bing',
+        provider: WebSearchProvider.bing,
+      ),
       cancelToken: CancelToken(),
     );
     expect(requests.map((u) => u.host), ['www.bing.com', 'cn.bing.com']);
@@ -180,7 +190,11 @@ void main() {
     await expectLater(
       service.search(
         'test',
-        options: const WebSearchOptions(),
+        service: const SearchServiceConfig(
+          id: 'bing',
+          name: 'Bing',
+          provider: WebSearchProvider.bing,
+        ),
         cancelToken: CancelToken(),
       ),
       throwsA(isA<WebSearchException>()),
@@ -205,7 +219,11 @@ void main() {
       final token = CancelToken();
       final result = WebSearchService(dio: dio, logger: logger).search(
         'private query',
-        options: const WebSearchOptions(),
+        service: const SearchServiceConfig(
+          id: 'bing',
+          name: 'Bing',
+          provider: WebSearchProvider.bing,
+        ),
         cancelToken: token,
       );
       final expectation = expectLater(
@@ -245,7 +263,15 @@ void main() {
           dio: dio,
           logger: logger,
           timeout: const Duration(milliseconds: 60),
-        ).search('test', options: const WebSearchOptions(), cancelToken: token),
+        ).search(
+          'test',
+          service: const SearchServiceConfig(
+            id: 'bing',
+            name: 'Bing',
+            provider: WebSearchProvider.bing,
+          ),
+          cancelToken: token,
+        ),
         throwsA(
           isA<WebSearchException>().having(
             (e) => e.reason,

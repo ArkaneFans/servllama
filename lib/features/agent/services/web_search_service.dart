@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:html/parser.dart' as html_parser;
 import 'package:servllama/core/logging/app_logger.dart';
 import 'package:servllama/features/agent/models/web_search.dart';
+import 'package:servllama/features/search/models/search_service_config.dart';
 
 /// Fetches only the selected search provider. Result URLs are data, never fetched.
 class WebSearchService {
@@ -26,24 +27,24 @@ class WebSearchService {
 
   Future<WebSearchResult> search(
     String query, {
-    required WebSearchOptions options,
+    required SearchServiceConfig service,
     required CancelToken cancelToken,
+    int maxResults = 5,
     int? limit,
     String? runId,
     String? callId,
   }) async {
-    options.validate();
+    service.validate();
     query = query.trim();
     if (query.isEmpty ||
         query.length > 512 ||
+        maxResults < 1 ||
+        maxResults > 10 ||
         (limit != null && (limit < 1 || limit > 10))) {
       throw const FormatException('Invalid web search arguments');
     }
     if (cancelToken.isCancelled) throw cancelToken.cancelError!;
-    final resultLimit = (limit ?? options.maxResults).clamp(
-      1,
-      options.maxResults,
-    );
+    final resultLimit = (limit ?? maxResults).clamp(1, maxResults);
     final requestToken = CancelToken();
     var finished = false;
     unawaited(
@@ -55,7 +56,7 @@ class WebSearchService {
     final fields = <String, Object?>{
       'run': runId,
       'call': callId,
-      'provider': options.provider.name,
+      'provider': service.provider.name,
       'query_chars': query.length,
       'limit': resultLimit,
     };
@@ -66,18 +67,17 @@ class WebSearchService {
     );
     try {
       final items =
-          await _search(
-            options.provider,
-            query,
-            resultLimit,
-            requestToken,
-          ).timeout(
-            timeout,
-            onTimeout: () {
-              requestToken.cancel('search timeout');
-              throw const WebSearchException(WebSearchFailure.timeout);
-            },
-          );
+          await (service.provider == WebSearchProvider.tavily ||
+                      service.provider == WebSearchProvider.searxng
+                  ? _searchApi(service, query, resultLimit, requestToken)
+                  : _search(service.provider, query, resultLimit, requestToken))
+              .timeout(
+                timeout,
+                onTimeout: () {
+                  requestToken.cancel('search timeout');
+                  throw const WebSearchException(WebSearchFailure.timeout);
+                },
+              );
       if (cancelToken.isCancelled) throw cancelToken.cancelError!;
       _logger.event(
         'agent.search.finished',
@@ -90,7 +90,7 @@ class WebSearchService {
         },
       );
       return WebSearchResult(
-        provider: options.provider,
+        provider: service.provider,
         query: query,
         retrievedAt: DateTime.now().toUtc(),
         items: items,
@@ -146,6 +146,7 @@ class WebSearchService {
         '/html/',
         {'q': query},
       ),
+      _ => throw StateError('HTML search provider required'),
     };
     for (var redirects = 0; redirects <= 3; redirects++) {
       final response = await _dio.getUri<ResponseBody>(
@@ -223,6 +224,109 @@ class WebSearchService {
   void dispose() {
     if (_ownsDio) _dio.close(force: true);
   }
+
+  Future<List<WebSearchItem>> _searchApi(
+    SearchServiceConfig service,
+    String query,
+    int limit,
+    CancelToken token,
+  ) async {
+    final tavily = service.provider == WebSearchProvider.tavily;
+    final base = Uri.parse(service.baseUrl);
+    final uri = tavily
+        ? base
+        : base.replace(
+            path: '${base.path.replaceFirst(RegExp(r'/+$'), '')}/search',
+            queryParameters: {'q': query, 'format': 'json'},
+          );
+    final response = await _dio.requestUri<ResponseBody>(
+      uri,
+      data: tavily
+          ? {
+              'query': query,
+              'max_results': limit,
+              'search_depth': service.depth,
+              'include_answer': false,
+            }
+          : null,
+      cancelToken: token,
+      options: Options(
+        method: tavily ? 'POST' : 'GET',
+        responseType: ResponseType.stream,
+        followRedirects: false,
+        receiveTimeout: const Duration(seconds: 12),
+        sendTimeout: const Duration(seconds: 8),
+        validateStatus: (_) => true,
+        contentType: Headers.jsonContentType,
+        headers: {
+          'Accept': 'application/json',
+          if (tavily) 'Authorization': 'Bearer ${service.apiKey}',
+        },
+      ),
+    );
+    final body = response.data!;
+    if (response.statusCode != 200) {
+      await body.stream.listen(null).cancel();
+      throw WebSearchException(
+        response.statusCode == 429
+            ? WebSearchFailure.rateLimited
+            : WebSearchFailure.unavailable,
+        statusCode: response.statusCode,
+      );
+    }
+    final bytes = BytesBuilder(copy: false);
+    await for (final chunk in body.stream) {
+      if (token.isCancelled) throw token.cancelError!;
+      if (bytes.length + chunk.length > maxResponseBytes) {
+        throw const WebSearchException(WebSearchFailure.tooLarge);
+      }
+      bytes.add(chunk);
+    }
+    try {
+      final json = jsonDecode(utf8.decode(bytes.takeBytes())) as Map;
+      final rows = json['results'] as List;
+      final items = <WebSearchItem>[];
+      final seen = <String>{};
+      var size = 0;
+      for (final raw in rows) {
+        final row = raw as Map;
+        final uri = Uri.tryParse(row['url'] as String? ?? '');
+        if (uri == null ||
+            !const {'http', 'https'}.contains(uri.scheme) ||
+            uri.host.isEmpty ||
+            uri.userInfo.isNotEmpty) {
+          continue;
+        }
+        final url = uri.replace(fragment: '').toString();
+        if (!seen.add(url)) continue;
+        final title = _boundedText(row['title'] as String? ?? '', 240);
+        if (title.isEmpty) continue;
+        final item = WebSearchItem(
+          title: title,
+          url: url,
+          snippet: _boundedText(row['content'] as String? ?? '', 800),
+        );
+        size += utf8.encode(jsonEncode(item.toJson())).length;
+        if (size > 12 * 1024) break;
+        items.add(item);
+        if (items.length >= limit) break;
+      }
+      return items;
+    } on WebSearchException {
+      rethrow;
+    } catch (_) {
+      throw const WebSearchException(WebSearchFailure.invalidResponse);
+    }
+  }
+}
+
+String _boundedText(String text, int length) {
+  final normalized = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+  if (normalized.length <= length) return normalized;
+  var end = length;
+  final last = normalized.codeUnitAt(end - 1);
+  if (last >= 0xD800 && last <= 0xDBFF) end--;
+  return normalized.substring(0, end);
 }
 
 bool _providerHost(WebSearchProvider provider, String host) {

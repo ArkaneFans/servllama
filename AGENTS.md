@@ -79,6 +79,7 @@ All paths below are relative to this repository.
 Feature and technical documents live in `docs/engineering/`. Read the relevant document before changing its mechanisms, and update it when behavior or ownership boundaries change. README display assets keep their existing paths; native build and patch instructions stay beside their sources.
 
 - [docs/engineering/cold-start.md](docs/engineering/cold-start.md): database admission, independent restoration, shared caches, bounded idle preparation and Release SVG verification.
+- [docs/engineering/web-search.md](docs/engineering/web-search.md): assistant search switch, global service configuration, search tools and data migration.
 - `pubspec.yaml` and `pubspec.lock`: dependencies and resolved versions.
 - `lib/core/database/app_database.dart`: business database schema.
 - `llama-server-README.md` and `patches/llama.cpp/README.md`: server integration and native builds.

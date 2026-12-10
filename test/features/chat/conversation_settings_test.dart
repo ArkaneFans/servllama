@@ -257,6 +257,29 @@ void main() {
         assistantId: assistantId,
       );
 
+  test(
+    'search switch belongs to the owning assistant and is shared by its conversations',
+    () async {
+      await repository.saveSession(session('one', 'a'));
+      await repository.saveSession(session('two', 'a'));
+      await repository.saveSession(session('other', 'b'));
+      await chat.load();
+      await chat.selectSession('one');
+      expect(chat.searchEnabled, false);
+      await chat.setSearchEnabled(true);
+      expect(chat.searchEnabled, true);
+      await chat.selectSession('two');
+      expect(chat.searchEnabled, true);
+      await chat.selectSession('other');
+      expect(chat.searchEnabled, false);
+      final stored = (await assistantRepository.assistants()).firstWhere(
+        (a) => a.id == 'a',
+      );
+      expect(stored.searchEnabled, true);
+      expect(stored.tools, isNot(contains('web_search')));
+    },
+  );
+
   Widget app(Widget home, {double scale = 1}) => MultiProvider(
     providers: [
       ChangeNotifierProvider<AssistantProvider>.value(value: assistants),

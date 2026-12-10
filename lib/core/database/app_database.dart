@@ -30,6 +30,16 @@ class AiConnections extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+class SearchServices extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  IntColumn get sortOrder => integer()();
+  TextColumn get config => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 @DataClassName('DbSkills', companion: 'SkillsCompanion')
 class Skills extends Table {
   TextColumn get id => text()();
@@ -278,6 +288,7 @@ class AppMetadata extends Table {
   tables: [
     Assistants,
     AiConnections,
+    SearchServices,
     Skills,
     McpServers,
     Conversations,
@@ -313,15 +324,14 @@ class AppDatabase extends _$AppDatabase {
   }();
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (m, from, to) async {
-      if (from < 3 && to == 3) {
+      if (from < 3) {
         await migrateMessageParts(this, m, from: from);
-      } else {
-        throw StateError('Unsupported database schema transition: $from → $to');
       }
+      if (from < 4) await m.createTable(searchServices);
     },
     beforeOpen: (_) async {
       await customStatement('PRAGMA foreign_keys = ON');

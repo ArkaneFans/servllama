@@ -33,6 +33,8 @@ class ChatInputBar extends StatelessWidget {
     this.supportsThinking = false,
     this.reasoningLevel = ReasoningLevel.auto,
     this.onOpenReasoning,
+    this.searchEnabled = false,
+    this.onOpenSearch,
   });
 
   final TextEditingController controller;
@@ -61,6 +63,8 @@ class ChatInputBar extends StatelessWidget {
   final bool supportsThinking;
   final ReasoningLevel reasoningLevel;
   final VoidCallback? onOpenReasoning;
+  final bool searchEnabled;
+  final VoidCallback? onOpenSearch;
 
   @override
   Widget build(BuildContext context) {
@@ -188,6 +192,21 @@ class ChatInputBar extends StatelessWidget {
                           size: 20,
                         ),
                       ),
+                    IconButton(
+                      key: const Key('chat_search_button'),
+                      tooltip: l.v2ToolSearch,
+                      onPressed: isSending ? null : onOpenSearch,
+                      style: actionStyle.copyWith(
+                        foregroundColor: WidgetStateProperty.resolveWith(
+                          (states) =>
+                              states.contains(WidgetState.disabled) ||
+                                  !searchEnabled
+                              ? c.onSurfaceVariant
+                              : c.primary,
+                        ),
+                      ),
+                      icon: const Icon(Icons.travel_explore, size: 20),
+                    ),
                     const Spacer(),
                     IconButton(
                       key: const Key('chat_gallery_button'),

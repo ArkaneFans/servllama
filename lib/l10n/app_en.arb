@@ -1130,7 +1130,7 @@
   "v2SearchUnavailable": "Search is unavailable. Check the network or select another provider.",
   "v2SearchRateLimited": "The search provider is limiting requests. Try again later or change providers.",
   "v2SearchChallenge": "The provider requires verification or has blocked this request. Try later or select another provider.",
-  "v2SearchInvalidResponse": "The provider returned an unrecognized search page. Try later or select another provider.",
+  "v2SearchInvalidResponse": "The provider returned an unrecognized search response. Try later or select another provider.",
   "v2SearchTooLarge": "The search response exceeded the size limit. Try a more specific query.",
   "v2SearchTimeout": "The search timed out. Try again later or select another provider.",
   "v2SearchOpenFailed": "Unable to open this source link.",
@@ -1296,7 +1296,16 @@
   "v2MigrationVerifying": "Verifying model and download records",
   "v2MigrationComplete": "Upgrade complete. Finishing startup…",
   "v2MigrationRecords": "This step: {completed} / {total} records",
-  "@v2MigrationRecords": {"placeholders": {"completed": {"type": "int"}, "total": {"type": "int"}}},
+  "@v2MigrationRecords": {
+    "placeholders": {
+      "completed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "migrationSetupTitle": "Upgrade local data",
   "migrationSetupSubtitle": "Move legacy chats, model records and download tasks into the new SQLite store.",
   "migrationStorageHive": "Hive",
@@ -1465,11 +1474,29 @@
   "modelExternalHelp": "Save the local path without copying files. Moving or deleting the source may cause loading to fail.",
   "modelExternalTag": "External",
   "modelExternalAdded": "External model added: {modelName}",
-  "@modelExternalAdded": {"placeholders": {"modelName": {"type": "String"}}},
+  "@modelExternalAdded": {
+    "placeholders": {
+      "modelName": {
+        "type": "String"
+      }
+    }
+  },
   "modelExternalAddFailed": "Failed to add external model: {error}",
-  "@modelExternalAddFailed": {"placeholders": {"error": {"type": "String"}}},
+  "@modelExternalAddFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "modelExternalRemoved": "Model reference removed: {modelName}",
-  "@modelExternalRemoved": {"placeholders": {"modelName": {"type": "String"}}},
+  "@modelExternalRemoved": {
+    "placeholders": {
+      "modelName": {
+        "type": "String"
+      }
+    }
+  },
   "modelExternalRemove": "Remove reference",
   "modelExternalRemoveHelp": "Remove this reference from ServLlama? The original files will not be deleted.",
   "modelStoragePermissionRequired": "Allow storage access to select external models. On Android 11 or later, enable Allow access to manage all files in system settings.",
@@ -1481,7 +1508,52 @@
   "chatTimelineTitle": "Activity",
   "chatTimelineCollapse": "Collapse activity",
   "chatTimelineExpand": "Show {count} earlier steps",
-  "@chatTimelineExpand": {"description": "Expand hidden steps in an assistant activity block.", "placeholders": {"count": {"type": "int"}}},
+  "@chatTimelineExpand": {
+    "description": "Expand hidden steps in an assistant activity block.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "chatTimelineDuration": "{seconds} s",
-  "@chatTimelineDuration": {"description": "Elapsed execution or reasoning time in an activity step.", "placeholders": {"seconds": {"type": "String"}}}
+  "@chatTimelineDuration": {
+    "description": "Elapsed execution or reasoning time in an activity step.",
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "searchServices": "Search services",
+  "searchAddService": "Add search service",
+  "searchManageServices": "Manage search services",
+  "searchServicesDescription": "Configure search providers. The selected service is shared across assistants.",
+  "searchServicesEmpty": "No search services. Add a provider to get started.",
+  "searchCurrentService": "Current service",
+  "searchUseService": "Use this service",
+  "searchDeleteConfirm": "Delete “{name}”? If selected, choose another service before searching.",
+  "@searchDeleteConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "searchCommonOptions": "Common settings",
+  "searchServiceConfiguration": "Service configuration",
+  "searchServiceUrl": "Service URL",
+  "searchSearxngHint": "Enter the instance base URL. JSON search output must be enabled.",
+  "searchDepth": "Search depth",
+  "searchDepthBasic": "Basic",
+  "searchDepthAdvanced": "Advanced",
+  "searchNoCredentials": "Uses public search pages. No API key is required.",
+  "searchProviderDocumentation": "Provider documentation / API key",
+  "searchTest": "Test search",
+  "searchQueryHint": "Enter search keywords",
+  "searchConfigurationInvalid": "Check the service name, URL and API key.",
+  "searchPickerDescription": "Allow the model to search the web. This switch is shared by conversations using this assistant.",
+  "searchModelUnsupported": "Select a model that supports tool calling to use web search.",
+  "searchOff": "Off",
+  "searchSelectService": "Select a search service or configure one in settings."
 }

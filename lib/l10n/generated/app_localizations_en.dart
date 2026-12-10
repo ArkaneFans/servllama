@@ -2359,7 +2359,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get v2SearchInvalidResponse =>
-      'The provider returned an unrecognized search page. Try later or select another provider.';
+      'The provider returned an unrecognized search response. Try later or select another provider.';
 
   @override
   String get v2SearchTooLarge =>
@@ -3255,4 +3255,86 @@ class AppLocalizationsEn extends AppLocalizations {
   String chatTimelineDuration(String seconds) {
     return '$seconds s';
   }
+
+  @override
+  String get searchServices => 'Search services';
+
+  @override
+  String get searchAddService => 'Add search service';
+
+  @override
+  String get searchManageServices => 'Manage search services';
+
+  @override
+  String get searchServicesDescription =>
+      'Configure search providers. The selected service is shared across assistants.';
+
+  @override
+  String get searchServicesEmpty =>
+      'No search services. Add a provider to get started.';
+
+  @override
+  String get searchCurrentService => 'Current service';
+
+  @override
+  String get searchUseService => 'Use this service';
+
+  @override
+  String searchDeleteConfirm(String name) {
+    return 'Delete “$name”? If selected, choose another service before searching.';
+  }
+
+  @override
+  String get searchCommonOptions => 'Common settings';
+
+  @override
+  String get searchServiceConfiguration => 'Service configuration';
+
+  @override
+  String get searchServiceUrl => 'Service URL';
+
+  @override
+  String get searchSearxngHint =>
+      'Enter the instance base URL. JSON search output must be enabled.';
+
+  @override
+  String get searchDepth => 'Search depth';
+
+  @override
+  String get searchDepthBasic => 'Basic';
+
+  @override
+  String get searchDepthAdvanced => 'Advanced';
+
+  @override
+  String get searchNoCredentials =>
+      'Uses public search pages. No API key is required.';
+
+  @override
+  String get searchProviderDocumentation => 'Provider documentation / API key';
+
+  @override
+  String get searchTest => 'Test search';
+
+  @override
+  String get searchQueryHint => 'Enter search keywords';
+
+  @override
+  String get searchConfigurationInvalid =>
+      'Check the service name, URL and API key.';
+
+  @override
+  String get searchPickerDescription =>
+      'Allow the model to search the web. This switch is shared by conversations using this assistant.';
+
+  @override
+  String get searchModelUnsupported =>
+      'Select a model that supports tool calling to use web search.';
+
+  @override
+  String get searchOff => 'Off';
+
+  @override
+  String get searchSelectService =>
+      'Select a search service or configure one in settings.';
 }

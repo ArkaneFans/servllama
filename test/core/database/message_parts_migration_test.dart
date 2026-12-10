@@ -194,7 +194,7 @@ void main() {
     );
     expect(
       (await db.query('PRAGMA user_version')).single.read<int>('user_version'),
-      3,
+      db.schemaVersion,
     );
     for (final table in tables) {
       expect(
@@ -421,7 +421,7 @@ void main() {
         (await retry.query(
           'PRAGMA user_version',
         )).single.read<int>('user_version'),
-        3,
+        db.schemaVersion,
       );
     },
   );
