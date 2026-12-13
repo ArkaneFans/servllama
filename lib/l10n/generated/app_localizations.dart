@@ -5933,11 +5933,35 @@ abstract class AppLocalizations {
   /// **'Service URL'**
   String get searchServiceUrl;
 
-  /// No description provided for @searchSearxngHint.
+  /// No description provided for @searchRegionOptional.
   ///
   /// In en, this message translates to:
-  /// **'Enter the instance base URL. JSON search output must be enabled.'**
-  String get searchSearxngHint;
+  /// **'Region (optional)'**
+  String get searchRegionOptional;
+
+  /// No description provided for @searchEnginesOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Search engines (optional)'**
+  String get searchEnginesOptional;
+
+  /// No description provided for @searchLanguageOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Language (optional)'**
+  String get searchLanguageOptional;
+
+  /// No description provided for @searchUsernameOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Username (optional)'**
+  String get searchUsernameOptional;
+
+  /// No description provided for @searchPasswordOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Password (optional)'**
+  String get searchPasswordOptional;
 
   /// No description provided for @searchDepth.
   ///
@@ -5960,13 +5984,13 @@ abstract class AppLocalizations {
   /// No description provided for @searchNoCredentials.
   ///
   /// In en, this message translates to:
-  /// **'Uses public search pages. No API key is required.'**
+  /// **'No API key required'**
   String get searchNoCredentials;
 
   /// No description provided for @searchProviderDocumentation.
   ///
   /// In en, this message translates to:
-  /// **'Provider documentation / API key'**
+  /// **'Get API key'**
   String get searchProviderDocumentation;
 
   /// No description provided for @searchTest.

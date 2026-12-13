@@ -23,7 +23,7 @@ void validateToolArguments(
     throw const FormatException('Invalid enum value');
   }
   if (value is String &&
-      value.length > (schema['maxLength'] as int? ?? 262144)) {
+      value.runes.length > (schema['maxLength'] as int? ?? 262144)) {
     throw const FormatException('Tool argument too long');
   }
   if (value is num) {

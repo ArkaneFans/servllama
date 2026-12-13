@@ -1,4 +1,4 @@
-enum WebSearchProvider { bing, duckduckgo, tavily, searxng }
+enum WebSearchProvider { bing, duckduckgo, tavily, searxng, deepseek }
 
 class WebSearchItem {
   const WebSearchItem({

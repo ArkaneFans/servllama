@@ -86,6 +86,7 @@ class SearchRepository {
             .toList();
     for (final value in values) {
       LogRedactor.remember(value.apiKey);
+      LogRedactor.remember(value.password);
     }
     return values;
   }
@@ -118,6 +119,7 @@ class SearchRepository {
   Future<void> save(SearchServiceConfig service) async {
     service.validate();
     LogRedactor.remember(service.apiKey);
+    LogRedactor.remember(service.password);
     await db.transaction(() => _write(service));
   }
 

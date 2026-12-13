@@ -3103,7 +3103,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get searchServiceUrl => '服务地址';
 
   @override
-  String get searchSearxngHint => '填写实例基础地址，实例需要启用 JSON 搜索结果。';
+  String get searchRegionOptional => '地区（可选）';
+
+  @override
+  String get searchEnginesOptional => '搜索引擎（可选）';
+
+  @override
+  String get searchLanguageOptional => '语言（可选）';
+
+  @override
+  String get searchUsernameOptional => '用户名（可选）';
+
+  @override
+  String get searchPasswordOptional => '密码（可选）';
 
   @override
   String get searchDepth => '搜索深度';
@@ -3115,10 +3127,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get searchDepthAdvanced => '深入';
 
   @override
-  String get searchNoCredentials => '使用公开搜索页面，无需 API Key。';
+  String get searchNoCredentials => '无需API Key';
 
   @override
-  String get searchProviderDocumentation => '供应商文档 / 获取 API Key';
+  String get searchProviderDocumentation => '获取 API Key';
 
   @override
   String get searchTest => '搜索测试';

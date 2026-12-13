@@ -1,59 +1,47 @@
 # Web search
 
-## Product flow
+## Flow
 
-The chat input search button shows the selected provider's logo when search is
-enabled, and uses a neutral search icon when search is off or no service is selected.
-It opens a sheet with a search switch, a settings
-button and configured services. Toggling the switch keeps the sheet open and
-changes only the current assistant's setting. The settings button opens service
-management. Choosing a service selects it globally, enables search and closes
-the sheet. The service list appears only when search is enabled, with the selected
-service highlighted. Turning search off hides the list and preserves the selection;
-the settings button remains available.
+The chat input search button opens a sheet with the assistant's search switch,
+provider selection and a settings shortcut. Enabling search shows the provider
+list; disabling it hides the list and preserves selection. Choosing a provider
+selects it globally, enables search and closes the sheet. The input button shows
+the provider logo when search is enabled with a selected provider, and a neutral
+search icon otherwise.
+
 Conversations using the same assistant share the switch. Users can enable search
-and choose a service before selecting a model, including when the current model does not
-support tools. Search tools are sent only to models with tool-calling support;
-the model decides when to search.
+before selecting a model. Settings → Search services manages provider
+configurations, ordering, deletion and the result limit (default 5, range 1–10).
+Editors can test their draft configuration independently of chat.
 
-Settings → Search services manages named configurations, ordering, deletion and
-the common result limit (default 5, range 1–10). Each editor includes a search
-test using its draft configuration, independent of chat and model inference.
-Service selection is controlled from the chat sheet.
-Service lists display names and bundled provider logos, without subtitles or a
-current-service label in settings. The same logos appear in the add-service sheet
-and chat picker; asset sources are recorded in `assets/ai-icons/sources.json`.
-Bing and DuckDuckGo use public HTML pages. Tavily uses its search API; SearXNG
-uses the configured instance's JSON search endpoint.
+## Providers
 
-## Data and execution
+| Provider | Configuration and requests |
+|---|---|
+| Bing | Public HTML search; no API key. |
+| DuckDuckGo | Public HTML search; optional region, default `us-en`, sent as `kl`. |
+| Tavily | JSON API with a configurable endpoint, API key and search depth. |
+| SearXNG | Instance URL, optional comma-separated engines and language; username and password enable HTTP Basic Auth when both are filled in. Passwords are preserved verbatim. |
+| DeepSeek | API key; calls `/v1/tools/search` with the query, count and `need_content: false`. Queries allow up to 128 Unicode characters. Results prefer `summary`, falling back to `snippet`. |
 
-`Assistant.searchEnabled` is stored in the existing assistant JSON. The
-`search_services` SQLite table owns service IDs, names, order and configuration,
-including credentials. SharedPreferences, accessed through `KvStorage`, stores
-the global selected service ID and common limit. Selection uses an ID so
-reordering does not change it. Deleting the
-selected service clears selection; an empty catalog stays empty.
+## Storage and execution
 
-ChatRunner keeps the existing AgentToolService lifecycle. It supplies
-`web_search` according to the assistant switch instead of an ordinary tool grant.
-The selected service and limit are copied into execution memory at send time.
-Ordinary configuration changes affect the next Run. Revoking the assistant's
-switch cancels the Run; a deleted service cannot start another search call.
+| Data | Storage |
+|---|---|
+| Assistant search switch | `Assistant.searchEnabled` in SQLite `assistants.config`. |
+| Provider names, order, configuration and credentials | SQLite `search_services`. |
+| Global selected provider ID and result limit | SharedPreferences through `KvStorage`. |
 
-Tool parts retain the query, source URLs, titles, excerpts, retrieval time and
-execution state. No service configuration or credentials are added to Run
-snapshots or receipts. Historical results remain readable after service deletion.
-Requests share chat cancellation and bounded response/result sizes; diagnostic
-logs retain lifecycle metadata without query text, results or credentials.
+`ChatRunner` captures the provider configuration and limit in execution memory
+when sending. `AgentToolService` supplies `web_search` according to the assistant
+switch to models with tool-calling support; the model decides when to search.
+Configuration edits affect the next Run. Disabling search cancels the Run;
+deleting a provider blocks further calls and clears selection if it was selected.
 
-## Upgrade
+Tool parts retain queries, source URLs, titles, excerpts, retrieval time and
+execution state. History remains readable after provider deletion. Configuration
+and credentials stay out of Run snapshots and receipts. Requests share chat
+cancellation and response/result limits; diagnostics record lifecycle metadata.
 
-Schema 4 adds the search service table without changing conversation/message
-ownership. After legacy import and before assistant restoration, one SQLite
-transaction initializes Bing/DuckDuckGo, converts each old `web_search` grant to
-`searchEnabled`, and removes the retired assistant `webSearch` field. Initialization
-writes the restored current assistant's old provider/limit to SharedPreferences
-as global defaults. The SQLite marker commits with the converted records so later
-launches do not recreate deleted services.
-Historical Run JSON and tool parts are not rewritten.
+Initialization seeds Bing/DuckDuckGo and converts legacy assistant search grants
+once. Its SQLite marker prevents deleted configurations from being recreated.

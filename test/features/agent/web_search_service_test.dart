@@ -79,6 +79,40 @@ void main() {
     },
   );
 
+  test('DuckDuckGo sends the configured region or the default us-en', () async {
+    final requests = <Uri>[];
+    final dio = searchTestDio((request, _) {
+      requests.add(request.uri);
+      return searchHtml(duckDuckGoSearchFixture);
+    });
+    addTearDown(dio.close);
+    final search = WebSearchService(dio: dio, logger: logger);
+    for (final region in [' cn-zh ', '', '   ']) {
+      final result = await search.search(
+        '中文 query',
+        service: SearchServiceConfig(
+          id: 'regional',
+          name: 'Regional search',
+          provider: WebSearchProvider.duckduckgo,
+          region: region,
+        ),
+        cancelToken: CancelToken(),
+      );
+      expect(result.items.single.url, 'https://docs.example/guide');
+    }
+    expect(requests.every((uri) => uri.host == 'duckduckgo.com'), isTrue);
+    expect(requests.every((uri) => uri.path == '/html/'), isTrue);
+    expect(requests.map((uri) => uri.queryParameters['kl']), [
+      'cn-zh',
+      'us-en',
+      'us-en',
+    ]);
+    expect(
+      requests.every((uri) => uri.queryParameters['q'] == '中文 query'),
+      isTrue,
+    );
+  });
+
   test(
     'limit and UTF-8 budget keep search results inside a complete tool receipt',
     () async {

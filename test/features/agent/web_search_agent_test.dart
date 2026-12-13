@@ -34,7 +34,10 @@ void main() {
   late int requests;
   Completer<void>? delayed, started;
 
-  ChatRunConfig config({bool tools = true}) => ChatRunConfig(
+  ChatRunConfig config({
+    bool tools = true,
+    SearchServiceConfig? searchService,
+  }) => ChatRunConfig(
     assistant: assistant,
     connection: AiConnection(
       id: 'local',
@@ -47,12 +50,13 @@ void main() {
     key: '',
     modelId: 'model',
     isLocal: true,
-    search: const SearchExecutionConfig(
-      SearchServiceConfig(
-        id: 'bing',
-        name: 'Bing',
-        provider: WebSearchProvider.bing,
-      ),
+    search: SearchExecutionConfig(
+      searchService ??
+          const SearchServiceConfig(
+            id: 'bing',
+            name: 'Bing',
+            provider: WebSearchProvider.bing,
+          ),
       maxResults: 3,
     ),
   );
@@ -80,6 +84,22 @@ void main() {
       if (delayed != null) {
         started!.complete();
         await Future.any([delayed!.future, cancelled!]);
+      }
+      if (request.uri.host == 'api.deepseek.com' ||
+          request.uri.host == 'search.example') {
+        return ResponseBody.fromString(
+          jsonEncode({
+            'results': [
+              {
+                'title': 'Search result',
+                'url': 'https://docs.example/guide',
+                'summary': 'Detailed summary',
+                'content': 'Search excerpt',
+              },
+            ],
+          }),
+          200,
+        );
       }
       return searchHtml(bingSearchFixture);
     });
@@ -154,6 +174,94 @@ void main() {
       expect(session.definitions, isEmpty);
       expect((await session.invoke(call)).isError, isTrue);
       expect(requests, 0);
+    },
+  );
+
+  test(
+    'DeepSeek exposes its query limit and records ordinary search results',
+    () async {
+      const deepseek = SearchServiceConfig(
+        id: 'deepseek',
+        name: 'DeepSeek',
+        provider: WebSearchProvider.deepseek,
+        apiKey: 'test-key',
+      );
+      await SearchRepository(db).save(deepseek);
+      await session.close();
+      token = CancelToken();
+      await seedAgentRun(db, 'deepseek-run');
+      final run = config(searchService: deepseek);
+      session = await service.open('deepseek-run', 'conversation', run, token);
+      final schema = session.definitions
+          .singleWhere((tool) => tool.name == 'web_search')
+          .schema;
+      expect(schema['properties']['query']['maxLength'], 128);
+      final result = await session.invoke(call);
+      expect(result.isError, isFalse);
+      expect(
+        (jsonDecode(result.text)['items'] as List).single['snippet'],
+        'Detailed summary',
+      );
+      expect(run.snapshot(), isNot(contains('search')));
+      final receipt = (await service.repository.history('conversation')).single;
+      expect(receipt.state, 'succeeded');
+      expect(jsonEncode(receipt.payload), isNot(contains('test-key')));
+      final unicode = await session.invoke(
+        AiToolCall(
+          id: 'unicode-query',
+          name: 'web_search',
+          arguments: {'query': '😀' * 128},
+        ),
+      );
+      expect(unicode.isError, isFalse);
+      final invalid = await session.invoke(
+        AiToolCall(
+          id: 'too-long',
+          name: 'web_search',
+          arguments: {'query': 'x' * 129},
+        ),
+      );
+      expect(invalid.isError, isTrue);
+      expect(requests, 2);
+    },
+  );
+
+  test(
+    'SearXNG authentication stays out of run snapshots and search receipts',
+    () async {
+      const searxng = SearchServiceConfig(
+        id: 'self',
+        name: 'SearXNG',
+        provider: WebSearchProvider.searxng,
+        baseUrl: 'https://search.example',
+        engines: 'google,duckduckgo',
+        language: 'zh-CN',
+        username: 'demo',
+        password: 'private-search-password',
+      );
+      await SearchRepository(db).save(searxng);
+      await session.close();
+      token = CancelToken();
+      await seedAgentRun(db, 'searxng-run');
+      final run = config(searchService: searxng);
+      session = await service.open('searxng-run', 'conversation', run, token);
+      final result = await session.invoke(call);
+      expect(result.isError, isFalse);
+      expect(
+        (jsonDecode(result.text)['items'] as List).single['snippet'],
+        'Search excerpt',
+      );
+      final receipt = (await service.repository.history('conversation')).single;
+      expect(receipt.state, 'succeeded');
+      expect(
+        jsonEncode(run.snapshot()),
+        isNot(contains('private-search-password')),
+      );
+      expect(
+        jsonEncode(receipt.payload),
+        isNot(contains('private-search-password')),
+      );
+      expect(jsonDecode(result.text), isNot(contains('username')));
     },
   );
 

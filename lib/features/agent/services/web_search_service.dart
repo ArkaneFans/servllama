@@ -37,7 +37,7 @@ class WebSearchService {
     service.validate();
     query = query.trim();
     if (query.isEmpty ||
-        query.length > 512 ||
+        query.runes.length > service.maxQueryLength ||
         maxResults < 1 ||
         maxResults > 10 ||
         (limit != null && (limit < 1 || limit > 10))) {
@@ -66,18 +66,29 @@ class WebSearchService {
       fields: fields,
     );
     try {
-      final items =
-          await (service.provider == WebSearchProvider.tavily ||
-                      service.provider == WebSearchProvider.searxng
-                  ? _searchApi(service, query, resultLimit, requestToken)
-                  : _search(service.provider, query, resultLimit, requestToken))
-              .timeout(
-                timeout,
-                onTimeout: () {
-                  requestToken.cancel('search timeout');
-                  throw const WebSearchException(WebSearchFailure.timeout);
-                },
-              );
+      final search = switch (service.provider) {
+        WebSearchProvider.bing || WebSearchProvider.duckduckgo => _search(
+          service,
+          query,
+          resultLimit,
+          requestToken,
+        ),
+        WebSearchProvider.tavily ||
+        WebSearchProvider.searxng ||
+        WebSearchProvider.deepseek => _searchApi(
+          service,
+          query,
+          resultLimit,
+          requestToken,
+        ),
+      };
+      final items = await search.timeout(
+        timeout,
+        onTimeout: () {
+          requestToken.cancel('search timeout');
+          throw const WebSearchException(WebSearchFailure.timeout);
+        },
+      );
       if (cancelToken.isCancelled) throw cancelToken.cancelError!;
       _logger.event(
         'agent.search.finished',
@@ -132,20 +143,20 @@ class WebSearchService {
   }
 
   Future<List<WebSearchItem>> _search(
-    WebSearchProvider provider,
+    SearchServiceConfig service,
     String query,
     int limit,
     CancelToken token,
   ) async {
+    final provider = service.provider;
     var uri = switch (provider) {
       WebSearchProvider.bing => Uri.https('www.bing.com', '/search', {
         'q': query,
       }),
-      WebSearchProvider.duckduckgo => Uri.https(
-        'html.duckduckgo.com',
-        '/html/',
-        {'q': query},
-      ),
+      WebSearchProvider.duckduckgo => Uri.https('duckduckgo.com', '/html/', {
+        'q': query,
+        'kl': service.region.trim().isEmpty ? 'us-en' : service.region.trim(),
+      }),
       _ => throw StateError('HTML search provider required'),
     };
     for (var redirects = 0; redirects <= 3; redirects++) {
@@ -232,16 +243,29 @@ class WebSearchService {
     CancelToken token,
   ) async {
     final tavily = service.provider == WebSearchProvider.tavily;
-    final base = Uri.parse(service.baseUrl);
-    final uri = tavily
+    final deepseek = service.provider == WebSearchProvider.deepseek;
+    final searxng = service.provider == WebSearchProvider.searxng;
+    final base = deepseek
+        ? Uri.https('api.deepseek.com', '/v1/tools/search')
+        : Uri.parse(service.baseUrl);
+    final uri = tavily || deepseek
         ? base
         : base.replace(
             path: '${base.path.replaceFirst(RegExp(r'/+$'), '')}/search',
-            queryParameters: {'q': query, 'format': 'json'},
+            queryParameters: {
+              'q': query,
+              'format': 'json',
+              if (service.engines.trim().isNotEmpty)
+                'engines': service.engines.trim(),
+              if (service.language.trim().isNotEmpty)
+                'language': service.language.trim(),
+            },
           );
     final response = await _dio.requestUri<ResponseBody>(
       uri,
-      data: tavily
+      data: deepseek
+          ? {'query': query, 'count': limit, 'need_content': false}
+          : tavily
           ? {
               'query': query,
               'max_results': limit,
@@ -251,7 +275,7 @@ class WebSearchService {
           : null,
       cancelToken: token,
       options: Options(
-        method: tavily ? 'POST' : 'GET',
+        method: tavily || deepseek ? 'POST' : 'GET',
         responseType: ResponseType.stream,
         followRedirects: false,
         receiveTimeout: const Duration(seconds: 12),
@@ -260,7 +284,12 @@ class WebSearchService {
         contentType: Headers.jsonContentType,
         headers: {
           'Accept': 'application/json',
-          if (tavily) 'Authorization': 'Bearer ${service.apiKey}',
+          if (tavily || deepseek) 'Authorization': 'Bearer ${service.apiKey}',
+          if (searxng &&
+              service.username.isNotEmpty &&
+              service.password.isNotEmpty)
+            'Authorization':
+                'Basic ${base64Encode(utf8.encode('${service.username}:${service.password}'))}',
         },
       ),
     );
@@ -297,14 +326,19 @@ class WebSearchService {
             uri.userInfo.isNotEmpty) {
           continue;
         }
-        final url = uri.replace(fragment: '').toString();
+        final url = uri.removeFragment().toString();
         if (!seen.add(url)) continue;
         final title = _boundedText(row['title'] as String? ?? '', 240);
         if (title.isEmpty) continue;
+        var snippet = row['content'] as String? ?? '';
+        if (deepseek) {
+          snippet = row['summary'] as String? ?? '';
+          if (snippet.trim().isEmpty) snippet = row['snippet'] as String? ?? '';
+        }
         final item = WebSearchItem(
           title: title,
           url: url,
-          snippet: _boundedText(row['content'] as String? ?? '', 800),
+          snippet: _boundedText(snippet, 800),
         );
         size += utf8.encode(jsonEncode(item.toJson())).length;
         if (size > 12 * 1024) break;

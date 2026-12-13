@@ -30,11 +30,17 @@ class _SearchServiceEditorState extends State<SearchServiceEditor> {
   late final name = TextEditingController(text: widget.service.name);
   late final url = TextEditingController(text: widget.service.baseUrl);
   late final apiKey = TextEditingController(text: widget.service.apiKey);
+  late final region = TextEditingController(text: widget.service.region);
+  late final engines = TextEditingController(text: widget.service.engines);
+  late final language = TextEditingController(text: widget.service.language);
+  late final username = TextEditingController(text: widget.service.username);
+  late final password = TextEditingController(text: widget.service.password);
   final query = TextEditingController();
   late final search = widget.searchService ?? WebSearchService();
   late String depth = widget.service.depth;
   CancelToken? request;
   bool busy = false, hiddenKey = true;
+  bool hiddenPassword = true;
   Map<String, dynamic>? receipt;
   String? testError;
 
@@ -45,13 +51,28 @@ class _SearchServiceEditorState extends State<SearchServiceEditor> {
     baseUrl: url.text.trim(),
     apiKey: apiKey.text.trim(),
     depth: depth,
+    region: region.text.trim().isEmpty ? 'us-en' : region.text.trim(),
+    engines: engines.text.trim(),
+    language: language.text.trim(),
+    username: username.text.trim(),
+    password: password.text,
   );
 
   @override
   void dispose() {
     request?.cancel('search editor closed');
     if (widget.searchService == null) search.dispose();
-    for (final controller in [name, url, apiKey, query]) {
+    for (final controller in [
+      name,
+      url,
+      apiKey,
+      region,
+      engines,
+      language,
+      username,
+      password,
+      query,
+    ]) {
       controller.dispose();
     }
     super.dispose();
@@ -104,6 +125,8 @@ class _SearchServiceEditorState extends State<SearchServiceEditor> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final type = widget.service.provider;
+    final requiresApiKey =
+        type == WebSearchProvider.tavily || type == WebSearchProvider.deepseek;
     return AppScaffold(
       appBar: AppBar(title: Text(type.displayName)),
       body: FormListView(
@@ -124,14 +147,67 @@ class _SearchServiceEditorState extends State<SearchServiceEditor> {
                   controller: url,
                   enabled: !busy,
                   keyboardType: TextInputType.url,
+                  decoration: InputDecoration(labelText: l.searchServiceUrl),
+                ),
+              if (type == WebSearchProvider.duckduckgo)
+                TextField(
+                  key: const Key('search_service_region'),
+                  controller: region,
+                  enabled: !busy,
                   decoration: InputDecoration(
-                    labelText: l.searchServiceUrl,
-                    helperText: type == WebSearchProvider.searxng
-                        ? l.searchSearxngHint
-                        : null,
+                    labelText: l.searchRegionOptional,
+                    hintText: 'us-en',
                   ),
                 ),
-              if (type == WebSearchProvider.tavily) ...[
+              if (type == WebSearchProvider.searxng) ...[
+                TextField(
+                  key: const Key('search_service_engines'),
+                  controller: engines,
+                  enabled: !busy,
+                  decoration: InputDecoration(
+                    labelText: l.searchEnginesOptional,
+                    hintText: 'google,duckduckgo',
+                  ),
+                ),
+                TextField(
+                  key: const Key('search_service_language'),
+                  controller: language,
+                  enabled: !busy,
+                  decoration: InputDecoration(
+                    labelText: l.searchLanguageOptional,
+                    hintText: 'en-US',
+                  ),
+                ),
+                TextField(
+                  key: const Key('search_service_username'),
+                  controller: username,
+                  enabled: !busy,
+                  decoration: InputDecoration(
+                    labelText: l.searchUsernameOptional,
+                  ),
+                ),
+                TextField(
+                  key: const Key('search_service_password'),
+                  controller: password,
+                  enabled: !busy,
+                  obscureText: hiddenPassword,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  decoration: InputDecoration(
+                    labelText: l.searchPasswordOptional,
+                    suffixIcon: IconButton(
+                      onPressed: () =>
+                          setState(() => hiddenPassword = !hiddenPassword),
+                      icon: Icon(
+                        hiddenPassword
+                            ? Icons.visibility
+                            : Icons.visibility_off,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+              if (requiresApiKey)
                 TextField(
                   key: const Key('search_service_api_key'),
                   controller: apiKey,
@@ -147,6 +223,7 @@ class _SearchServiceEditorState extends State<SearchServiceEditor> {
                     ),
                   ),
                 ),
+              if (type == WebSearchProvider.tavily)
                 DropdownButtonFormField<String>(
                   initialValue: depth,
                   decoration: InputDecoration(labelText: l.searchDepth),
@@ -164,23 +241,23 @@ class _SearchServiceEditorState extends State<SearchServiceEditor> {
                       ? null
                       : (value) => setState(() => depth = value!),
                 ),
-              ],
               if (type == WebSearchProvider.bing ||
                   type == WebSearchProvider.duckduckgo)
                 Text(l.searchNoCredentials),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: () => runUiAction(context, () async {
-                    await launchUrl(
-                      Uri.parse(type.documentationUrl),
-                      mode: LaunchMode.externalApplication,
-                    );
-                  }),
-                  icon: const Icon(Icons.open_in_new, size: 18),
-                  label: Text(l.searchProviderDocumentation),
+              if (requiresApiKey)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () => runUiAction(context, () async {
+                      await launchUrl(
+                        Uri.parse(type.documentationUrl),
+                        mode: LaunchMode.externalApplication,
+                      );
+                    }),
+                    icon: const Icon(Icons.open_in_new, size: 18),
+                    label: Text(l.searchProviderDocumentation),
+                  ),
                 ),
-              ),
             ],
           ),
           SettingsSection.form(

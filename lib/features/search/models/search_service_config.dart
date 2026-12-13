@@ -9,6 +9,11 @@ class SearchServiceConfig {
     this.baseUrl = '',
     this.apiKey = '',
     this.depth = 'basic',
+    this.region = 'us-en',
+    this.engines = '',
+    this.language = '',
+    this.username = '',
+    this.password = '',
   });
 
   factory SearchServiceConfig.create(WebSearchProvider provider) =>
@@ -21,8 +26,11 @@ class SearchServiceConfig {
             : '',
       );
 
-  final String id, name, baseUrl, apiKey, depth;
+  final String id, name, baseUrl, apiKey, depth, region;
+  final String engines, language, username, password;
   final WebSearchProvider provider;
+
+  int get maxQueryLength => provider == WebSearchProvider.deepseek ? 128 : 512;
 
   bool get isConfigured {
     try {
@@ -49,8 +57,10 @@ class SearchServiceConfig {
         throw const FormatException('Invalid search service URL');
       }
     }
-    if (provider == WebSearchProvider.tavily && apiKey.trim().isEmpty) {
-      throw const FormatException('Tavily API key is required');
+    if ((provider == WebSearchProvider.tavily ||
+            provider == WebSearchProvider.deepseek) &&
+        apiKey.trim().isEmpty) {
+      throw FormatException('${provider.displayName} API key is required');
     }
     if (!const {'basic', 'advanced'}.contains(depth)) {
       throw const FormatException('Invalid search depth');
@@ -64,6 +74,13 @@ class SearchServiceConfig {
     if (baseUrl.isNotEmpty) 'baseUrl': baseUrl,
     if (apiKey.isNotEmpty) 'apiKey': apiKey,
     if (provider == WebSearchProvider.tavily) 'depth': depth,
+    if (provider == WebSearchProvider.duckduckgo) 'region': region,
+    if (provider == WebSearchProvider.searxng) ...{
+      'engines': engines,
+      'language': language,
+      'username': username,
+      'password': password,
+    },
   };
 
   factory SearchServiceConfig.fromJson(Map<String, dynamic> json) =>
@@ -74,6 +91,11 @@ class SearchServiceConfig {
         baseUrl: json['baseUrl'] as String? ?? '',
         apiKey: json['apiKey'] as String? ?? '',
         depth: json['depth'] as String? ?? 'basic',
+        region: json['region'] as String? ?? 'us-en',
+        engines: json['engines'] as String? ?? '',
+        language: json['language'] as String? ?? '',
+        username: json['username'] as String? ?? '',
+        password: json['password'] as String? ?? '',
       );
 }
 
@@ -83,6 +105,7 @@ extension SearchProviderLabel on WebSearchProvider {
     WebSearchProvider.duckduckgo => 'DuckDuckGo',
     WebSearchProvider.tavily => 'Tavily',
     WebSearchProvider.searxng => 'SearXNG',
+    WebSearchProvider.deepseek => 'DeepSeek',
   };
 
   String get documentationUrl => switch (this) {
@@ -90,6 +113,7 @@ extension SearchProviderLabel on WebSearchProvider {
     WebSearchProvider.duckduckgo => 'https://duckduckgo.com',
     WebSearchProvider.tavily => 'https://app.tavily.com/home',
     WebSearchProvider.searxng => 'https://docs.searxng.org',
+    WebSearchProvider.deepseek => 'https://platform.deepseek.com/api_keys',
   };
 }
 

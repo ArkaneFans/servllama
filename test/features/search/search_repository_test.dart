@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:servllama/core/database/app_database.dart';
 import 'package:servllama/core/storage/kv_storage.dart';
+import 'package:servllama/core/security/log_redactor.dart';
 import 'package:servllama/features/agent/models/web_search.dart';
 import 'package:servllama/features/search/models/search_service_config.dart';
 import 'package:servllama/features/search/repositories/search_repository.dart';
@@ -163,6 +164,113 @@ void main() {
         expect(await r.selectedId(), isNull);
         expect(await r.maxResults(), 5);
         expect(await r.execution(), isNull);
+      } finally {
+        await db.close();
+      }
+    },
+  );
+
+  test(
+    'DuckDuckGo regions and DeepSeek credentials survive repository reload',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final db = AppDatabase.memory();
+      final repository = SearchRepository(db, preferences: KvStorage());
+      try {
+        await repository.initialize();
+        final oldDuckDuckGo = SearchServiceConfig.fromJson({
+          'id': 'duckduckgo',
+          'name': 'DuckDuckGo',
+          'provider': 'duckduckgo',
+        });
+        expect(oldDuckDuckGo.region, 'us-en');
+        await repository.save(
+          const SearchServiceConfig(
+            id: 'duckduckgo',
+            name: 'Regional search',
+            provider: WebSearchProvider.duckduckgo,
+            region: 'cn-zh',
+          ),
+        );
+        await repository.save(
+          const SearchServiceConfig(
+            id: 'deepseek',
+            name: 'DeepSeek',
+            provider: WebSearchProvider.deepseek,
+            apiKey: 'test-key',
+          ),
+        );
+        await repository.select('deepseek');
+        final restored = SearchRepository(db, preferences: KvStorage());
+        final configs = await restored.services();
+        expect(
+          configs.firstWhere((item) => item.id == 'duckduckgo').region,
+          'cn-zh',
+        );
+        final deepseek = configs.firstWhere((item) => item.id == 'deepseek');
+        expect(deepseek.apiKey, 'test-key');
+        expect(deepseek.isConfigured, isTrue);
+        expect(deepseek.toJson(), isNot(contains('region')));
+        expect(
+          (await restored.execution())!.service.provider,
+          WebSearchProvider.deepseek,
+        );
+        expect(
+          SearchServiceConfig.create(WebSearchProvider.deepseek).isConfigured,
+          isFalse,
+        );
+      } finally {
+        await db.close();
+      }
+    },
+  );
+
+  test(
+    'SearXNG optional configuration survives reload without changing older records',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final db = AppDatabase.memory();
+      final repository = SearchRepository(db, preferences: KvStorage());
+      try {
+        await repository.initialize();
+        final previous = SearchServiceConfig.fromJson({
+          'id': 'self',
+          'name': 'SearXNG',
+          'provider': 'searxng',
+          'baseUrl': 'https://search.example',
+        });
+        expect(previous.isConfigured, isTrue);
+        expect(
+          [
+            previous.engines,
+            previous.language,
+            previous.username,
+            previous.password,
+          ],
+          ['', '', '', ''],
+        );
+        const service = SearchServiceConfig(
+          id: 'self',
+          name: 'SearXNG',
+          provider: WebSearchProvider.searxng,
+          baseUrl: 'https://search.example',
+          engines: 'google,duckduckgo',
+          language: 'zh-CN',
+          username: 'demo',
+          password: ' secret密码 ',
+        );
+        await repository.save(service);
+        await repository.select(service.id);
+        final restored = SearchRepository(db, preferences: KvStorage());
+        expect(
+          (await restored.execution())!.service.toJson(),
+          service.toJson(),
+        );
+        expect(LogRedactor.redact(' secret密码 '), '[REDACTED]');
+        expect(
+          SearchServiceConfig.create(WebSearchProvider.bing).toJson(),
+          isNot(contains('password')),
+        );
       } finally {
         await db.close();
       }

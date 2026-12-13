@@ -3287,8 +3287,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchServiceUrl => 'Service URL';
 
   @override
-  String get searchSearxngHint =>
-      'Enter the instance base URL. JSON search output must be enabled.';
+  String get searchRegionOptional => 'Region (optional)';
+
+  @override
+  String get searchEnginesOptional => 'Search engines (optional)';
+
+  @override
+  String get searchLanguageOptional => 'Language (optional)';
+
+  @override
+  String get searchUsernameOptional => 'Username (optional)';
+
+  @override
+  String get searchPasswordOptional => 'Password (optional)';
 
   @override
   String get searchDepth => 'Search depth';
@@ -3300,11 +3311,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchDepthAdvanced => 'Advanced';
 
   @override
-  String get searchNoCredentials =>
-      'Uses public search pages. No API key is required.';
+  String get searchNoCredentials => 'No API key required';
 
   @override
-  String get searchProviderDocumentation => 'Provider documentation / API key';
+  String get searchProviderDocumentation => 'Get API key';
 
   @override
   String get searchTest => 'Test search';
