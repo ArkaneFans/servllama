@@ -1553,7 +1553,6 @@
   "searchQueryHint": "Enter search keywords",
   "searchConfigurationInvalid": "Check the service name, URL and API key.",
   "searchPickerDescription": "Allow the model to search the web. This switch is shared by conversations using this assistant.",
-  "searchModelUnsupported": "Select a model that supports tool calling to use web search.",
   "searchOff": "Off",
   "searchSelectService": "Select a search service or configure one in settings."
 }

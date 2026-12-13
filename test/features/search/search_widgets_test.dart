@@ -134,7 +134,6 @@ void main() {
               onPressed: () => showSearchPicker(
                 context,
                 enabled: assistants.active!.searchEnabled,
-                supportsSearch: true,
                 onChanged: (enabled) =>
                     assistants.updateAssistant('a', {'searchEnabled': enabled}),
               ),

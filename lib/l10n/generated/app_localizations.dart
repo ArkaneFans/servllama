@@ -6005,12 +6005,6 @@ abstract class AppLocalizations {
   /// **'Allow the model to search the web. This switch is shared by conversations using this assistant.'**
   String get searchPickerDescription;
 
-  /// No description provided for @searchModelUnsupported.
-  ///
-  /// In en, this message translates to:
-  /// **'Select a model that supports tool calling to use web search.'**
-  String get searchModelUnsupported;
-
   /// No description provided for @searchOff.
   ///
   /// In en, this message translates to:

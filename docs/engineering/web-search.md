@@ -5,8 +5,10 @@
 The chat input search button opens a picker with Off, configured services and a
 management link. Choosing a service selects it globally and enables search for
 the current assistant. Off changes only the assistant switch. Conversations
-using the same assistant share that switch. Search requires a model with tool
-calling; the model decides when to search.
+using the same assistant share that switch. Users can enable search and choose a
+service before selecting a model, including when the current model does not
+support tools. Search tools are sent only to models with tool-calling support;
+the model decides when to search.
 
 Settings → Search services manages named configurations, ordering, deletion and
 the common result limit (default 5, range 1–10). Each editor includes a search

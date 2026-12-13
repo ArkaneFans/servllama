@@ -3328,10 +3328,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Allow the model to search the web. This switch is shared by conversations using this assistant.';
 
   @override
-  String get searchModelUnsupported =>
-      'Select a model that supports tool calling to use web search.';
-
-  @override
   String get searchOff => 'Off';
 
   @override

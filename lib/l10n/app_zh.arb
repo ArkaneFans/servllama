@@ -1352,7 +1352,6 @@
   "searchQueryHint": "输入搜索关键词",
   "searchConfigurationInvalid": "请检查服务名称、地址和 API Key。",
   "searchPickerDescription": "允许模型使用所选服务搜索网络。此开关由当前助手的所有会话共享。",
-  "searchModelUnsupported": "请选择支持工具调用的模型以使用网络搜索。",
   "searchOff": "关闭",
   "searchSelectService": "请选择搜索服务，或前往设置添加。"
 }

@@ -35,6 +35,8 @@ import 'package:servllama/features/chat/widgets/chat_speech_button.dart';
 import 'package:servllama/features/speech/models/speech_models.dart';
 import 'package:servllama/l10n/generated/app_localizations.dart';
 import 'package:servllama/shared/widgets/async_action.dart';
+import 'package:servllama/features/search/providers/search_provider.dart';
+import 'package:servllama/features/search/repositories/search_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Preferences extends KvStorage {
@@ -280,24 +282,27 @@ void main() {
     },
   );
 
-  Widget app(Widget home, {double scale = 1}) => MultiProvider(
-    providers: [
-      ChangeNotifierProvider<AssistantProvider>.value(value: assistants),
-      ChangeNotifierProvider<ChatProvider>.value(value: chat),
-    ],
-    child: MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      locale: const Locale('en'),
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(
-          context,
-        ).copyWith(textScaler: TextScaler.linear(scale)),
-        child: child!,
-      ),
-      home: home,
-    ),
-  );
+  Widget app(Widget home, {double scale = 1, SearchProvider? search}) =>
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AssistantProvider>.value(value: assistants),
+          ChangeNotifierProvider<ChatProvider>.value(value: chat),
+          if (search != null)
+            ChangeNotifierProvider<SearchProvider>.value(value: search),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: home,
+        ),
+      );
 
   // Pump Flutter frames and the real SQLite scheduler until the UI action commits.
   Future<void> changeOnScreen(
@@ -314,6 +319,56 @@ void main() {
     }
     expect(completed(), isTrue, reason: 'The settings action did not finish');
     await tester.pumpAndSettle();
+  }
+
+  for (final hasModel in [false, true]) {
+    testWidgets(
+      hasModel
+          ? 'chat search can be enabled with a model without tool support'
+          : 'chat search can be enabled before selecting a model',
+      (tester) async {
+        final search = SearchProvider(
+          repository: SearchRepository(
+            db,
+            preferences: assistantRepository.preferences,
+          ),
+        );
+        addTearDown(search.dispose);
+        await tester.runAsync(() async {
+          await chat.load();
+          if (hasModel) {
+            await assistants.saveConnection(
+              assistants.connection('c')!.changed({
+                'modelCapabilities': {
+                  'one': const ModelCapabilities(supportsTools: false).toJson(),
+                },
+              }),
+            );
+          } else {
+            await assistants.updateAssistant('a', {'chatTarget': null});
+          }
+          await search.ensureLoaded();
+        });
+        expect(chat.targetCapabilities.supportsTools, false);
+        expect(chat.currentTarget != null, hasModel);
+        await tester.pumpWidget(app(const ChatPage(), search: search));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('chat_search_button')));
+        await tester.pumpAndSettle();
+        await changeOnScreen(
+          tester,
+          () => tester.tap(
+            find.byKey(const ValueKey('search_picker_duckduckgo')),
+          ),
+          () => chat.searchEnabled,
+        );
+        expect(search.selectedId, 'duckduckgo');
+        expect(chat.currentAssistant!.searchEnabled, true);
+        expect(chat.targetCapabilities.supportsTools, false);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
   }
 
   testWidgets(

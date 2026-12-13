@@ -3139,9 +3139,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get searchPickerDescription => '允许模型使用所选服务搜索网络。此开关由当前助手的所有会话共享。';
 
   @override
-  String get searchModelUnsupported => '请选择支持工具调用的模型以使用网络搜索。';
-
-  @override
   String get searchOff => '关闭';
 
   @override

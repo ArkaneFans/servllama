@@ -9,26 +9,17 @@ import 'package:servllama/shared/widgets/async_action.dart';
 Future<void> showSearchPicker(
   BuildContext context, {
   required bool enabled,
-  required bool supportsSearch,
   required Future<void> Function(bool) onChanged,
 }) => showModalBottomSheet<void>(
   context: context,
   showDragHandle: true,
   isScrollControlled: true,
-  builder: (_) => _SearchPicker(
-    enabled: enabled,
-    supportsSearch: supportsSearch,
-    onChanged: onChanged,
-  ),
+  builder: (_) => _SearchPicker(enabled: enabled, onChanged: onChanged),
 );
 
 class _SearchPicker extends StatefulWidget {
-  const _SearchPicker({
-    required this.enabled,
-    required this.supportsSearch,
-    required this.onChanged,
-  });
-  final bool enabled, supportsSearch;
+  const _SearchPicker({required this.enabled, required this.onChanged});
+  final bool enabled;
   final Future<void> Function(bool) onChanged;
   @override
   State<_SearchPicker> createState() => _SearchPickerState();
@@ -71,11 +62,6 @@ class _SearchPickerState extends State<_SearchPicker> {
             Text(l.v2ToolSearch, style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(l.searchPickerDescription),
-            if (!widget.supportsSearch)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Text(l.searchModelUnsupported),
-              ),
             ListTile(
               key: const Key('search_picker_off'),
               title: Text(l.searchOff),
@@ -101,7 +87,7 @@ class _SearchPickerState extends State<_SearchPicker> {
                       ? Icons.radio_button_checked
                       : Icons.radio_button_unchecked,
                 ),
-                onTap: busy || !widget.supportsSearch || !service.isConfigured
+                onTap: busy || !service.isConfigured
                     ? null
                     : () => _choose(service.id),
               ),

@@ -838,9 +838,6 @@ class _ChatInputPanel extends StatelessWidget {
               : () => showSearchPicker(
                   context,
                   enabled: provider.searchEnabled,
-                  supportsSearch:
-                      provider.currentTarget != null &&
-                      provider.targetCapabilities.supportsTools,
                   onChanged: provider.setSearchEnabled,
                 ),
           onOpenReasoning: !snapshot.canOpenModels
