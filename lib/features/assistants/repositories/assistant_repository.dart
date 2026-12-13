@@ -5,6 +5,7 @@ import 'package:servllama/core/storage/kv_storage.dart';
 import 'package:servllama/features/assistants/models/assistant.dart';
 import 'package:servllama/features/assistants/models/avatar_data.dart';
 import 'package:servllama/features/assistants/models/provider_presets.dart';
+import 'package:servllama/features/search/repositories/search_repository.dart';
 
 class AssistantRepository {
   AssistantRepository(this.db, {KvStorage? preferences})
@@ -12,6 +13,7 @@ class AssistantRepository {
   final AppDatabase db;
   final KvStorage preferences;
   Future<void> initializeProviders() async {
+    await SearchRepository(db, preferences: preferences).initialize();
     await db.transaction(() async {
       final existing = await connections();
       final existingIds = existing.map((c) => c.id).toSet();
@@ -58,7 +60,6 @@ class AssistantRepository {
 
   Future<void> saveAssistant(Assistant a) async {
     AvatarData.validate(a.avatar);
-    a.webSearch.validate();
     if (a.chatTarget != null && !a.chatTarget!.isConfigured) {
       throw const FormatException('Invalid chat model');
     }

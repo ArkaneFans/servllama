@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:servllama/core/logging/app_logger.dart';
 import 'package:servllama/features/agent/models/web_search.dart';
+import 'package:servllama/features/search/models/search_service_config.dart';
 import 'package:servllama/features/agent/services/web_search_service.dart';
 
 import 'web_search_test_support.dart';
@@ -28,7 +29,12 @@ void main() {
     final service = WebSearchService(dio: dio, logger: logger);
     return service.search(
       'test query',
-      options: WebSearchOptions(provider: provider, maxResults: maxResults),
+      service: SearchServiceConfig(
+        id: 'test',
+        name: 'Search',
+        provider: provider,
+      ),
+      maxResults: maxResults,
       cancelToken: CancelToken(),
       limit: limit,
     );
@@ -72,6 +78,40 @@ void main() {
       ]);
     },
   );
+
+  test('DuckDuckGo sends the configured region or the default us-en', () async {
+    final requests = <Uri>[];
+    final dio = searchTestDio((request, _) {
+      requests.add(request.uri);
+      return searchHtml(duckDuckGoSearchFixture);
+    });
+    addTearDown(dio.close);
+    final search = WebSearchService(dio: dio, logger: logger);
+    for (final region in [' cn-zh ', '', '   ']) {
+      final result = await search.search(
+        '中文 query',
+        service: SearchServiceConfig(
+          id: 'regional',
+          name: 'Regional search',
+          provider: WebSearchProvider.duckduckgo,
+          region: region,
+        ),
+        cancelToken: CancelToken(),
+      );
+      expect(result.items.single.url, 'https://docs.example/guide');
+    }
+    expect(requests.every((uri) => uri.host == 'duckduckgo.com'), isTrue);
+    expect(requests.every((uri) => uri.path == '/html/'), isTrue);
+    expect(requests.map((uri) => uri.queryParameters['kl']), [
+      'cn-zh',
+      'us-en',
+      'us-en',
+    ]);
+    expect(
+      requests.every((uri) => uri.queryParameters['q'] == '中文 query'),
+      isTrue,
+    );
+  });
 
   test(
     'limit and UTF-8 budget keep search results inside a complete tool receipt',
@@ -171,7 +211,11 @@ void main() {
     final service = WebSearchService(dio: dio, logger: logger);
     await service.search(
       'test',
-      options: const WebSearchOptions(),
+      service: const SearchServiceConfig(
+        id: 'bing',
+        name: 'Bing',
+        provider: WebSearchProvider.bing,
+      ),
       cancelToken: CancelToken(),
     );
     expect(requests.map((u) => u.host), ['www.bing.com', 'cn.bing.com']);
@@ -180,7 +224,11 @@ void main() {
     await expectLater(
       service.search(
         'test',
-        options: const WebSearchOptions(),
+        service: const SearchServiceConfig(
+          id: 'bing',
+          name: 'Bing',
+          provider: WebSearchProvider.bing,
+        ),
         cancelToken: CancelToken(),
       ),
       throwsA(isA<WebSearchException>()),
@@ -205,7 +253,11 @@ void main() {
       final token = CancelToken();
       final result = WebSearchService(dio: dio, logger: logger).search(
         'private query',
-        options: const WebSearchOptions(),
+        service: const SearchServiceConfig(
+          id: 'bing',
+          name: 'Bing',
+          provider: WebSearchProvider.bing,
+        ),
         cancelToken: token,
       );
       final expectation = expectLater(
@@ -245,7 +297,15 @@ void main() {
           dio: dio,
           logger: logger,
           timeout: const Duration(milliseconds: 60),
-        ).search('test', options: const WebSearchOptions(), cancelToken: token),
+        ).search(
+          'test',
+          service: const SearchServiceConfig(
+            id: 'bing',
+            name: 'Bing',
+            provider: WebSearchProvider.bing,
+          ),
+          cancelToken: token,
+        ),
         throwsA(
           isA<WebSearchException>().having(
             (e) => e.reason,

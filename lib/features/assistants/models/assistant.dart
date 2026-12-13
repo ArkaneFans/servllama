@@ -1,5 +1,3 @@
-import 'package:servllama/features/agent/models/web_search.dart';
-
 enum AiProtocol { openai, anthropic, gemini }
 
 enum ReasoningLevel {
@@ -61,7 +59,7 @@ class Assistant {
     this.tools = const [],
     this.skillIds = const [],
     this.mcpServerIds = const [],
-    this.webSearch = const WebSearchOptions(),
+    this.searchEnabled = false,
   });
   final String id, name, avatar, instructions;
   final int revision,
@@ -74,7 +72,7 @@ class Assistant {
   final ReasoningLevel reasoningLevel;
   final ChatTarget? chatTarget;
   final List<String> tools, skillIds, mcpServerIds;
-  final WebSearchOptions webSearch;
+  final bool searchEnabled;
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
@@ -92,7 +90,7 @@ class Assistant {
     'tools': tools,
     'skillIds': skillIds,
     'mcpServerIds': mcpServerIds,
-    'webSearch': webSearch.toJson(),
+    'searchEnabled': searchEnabled,
   };
   factory Assistant.fromJson(Map<String, dynamic> j) => Assistant(
     id: j['id'],
@@ -111,9 +109,7 @@ class Assistant {
     tools: List<String>.unmodifiable(j['tools'] ?? []),
     skillIds: List<String>.unmodifiable(j['skillIds'] ?? []),
     mcpServerIds: List<String>.unmodifiable(j['mcpServerIds'] ?? []),
-    webSearch: WebSearchOptions.fromJson(
-      Map<String, dynamic>.from(j['webSearch'] ?? {}),
-    ),
+    searchEnabled: j['searchEnabled'] ?? false,
   );
   static ChatTarget? _readChatTarget(Map<String, dynamic> json) {
     final raw = json.containsKey('chatTarget')

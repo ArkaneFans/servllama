@@ -1,4 +1,5 @@
 import 'package:servllama/features/assistants/models/assistant.dart';
+import 'package:servllama/features/search/models/search_service_config.dart';
 
 class ChatRunConfig {
   const ChatRunConfig({
@@ -8,12 +9,14 @@ class ChatRunConfig {
     required this.modelId,
     required this.isLocal,
     this.target,
+    this.search,
   });
   final Assistant assistant;
   final AiConnection connection;
   final String key, modelId;
   final bool isLocal;
   final ChatTarget? target;
+  final SearchExecutionConfig? search;
 
   ModelCapabilities get capabilities => connection.capabilitiesFor(modelId);
 
@@ -25,8 +28,7 @@ class ChatRunConfig {
         !current.tools.toSet().containsAll(assistant.tools) ||
         !current.skillIds.toSet().containsAll(assistant.skillIds) ||
         !current.mcpServerIds.toSet().containsAll(assistant.mcpServerIds) ||
-        (assistant.tools.contains('web_search') &&
-            current.webSearch.provider != assistant.webSearch.provider)) {
+        (assistant.searchEnabled && !current.searchEnabled)) {
       return false;
     }
     return isLocal ||

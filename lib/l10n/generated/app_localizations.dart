@@ -4268,7 +4268,7 @@ abstract class AppLocalizations {
   /// No description provided for @v2SearchInvalidResponse.
   ///
   /// In en, this message translates to:
-  /// **'The provider returned an unrecognized search page. Try later or select another provider.'**
+  /// **'The provider returned an unrecognized search response. Try later or select another provider.'**
   String get v2SearchInvalidResponse;
 
   /// No description provided for @v2SearchTooLarge.
@@ -5878,6 +5878,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{seconds} s'**
   String chatTimelineDuration(String seconds);
+
+  /// No description provided for @searchServices.
+  ///
+  /// In en, this message translates to:
+  /// **'Search services'**
+  String get searchServices;
+
+  /// No description provided for @searchAddService.
+  ///
+  /// In en, this message translates to:
+  /// **'Add search service'**
+  String get searchAddService;
+
+  /// No description provided for @searchManageServices.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage search services'**
+  String get searchManageServices;
+
+  /// No description provided for @searchServicesDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure web search services'**
+  String get searchServicesDescription;
+
+  /// No description provided for @searchServicesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No search services. Add a provider to get started.'**
+  String get searchServicesEmpty;
+
+  /// No description provided for @searchDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{name}”? If selected, choose another service before searching.'**
+  String searchDeleteConfirm(String name);
+
+  /// No description provided for @searchCommonOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Common settings'**
+  String get searchCommonOptions;
+
+  /// No description provided for @searchServiceConfiguration.
+  ///
+  /// In en, this message translates to:
+  /// **'Service configuration'**
+  String get searchServiceConfiguration;
+
+  /// No description provided for @searchServiceUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Service URL'**
+  String get searchServiceUrl;
+
+  /// No description provided for @searchRegionOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Region (optional)'**
+  String get searchRegionOptional;
+
+  /// No description provided for @searchEnginesOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Search engines (optional)'**
+  String get searchEnginesOptional;
+
+  /// No description provided for @searchLanguageOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Language (optional)'**
+  String get searchLanguageOptional;
+
+  /// No description provided for @searchUsernameOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Username (optional)'**
+  String get searchUsernameOptional;
+
+  /// No description provided for @searchPasswordOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Password (optional)'**
+  String get searchPasswordOptional;
+
+  /// No description provided for @searchDepth.
+  ///
+  /// In en, this message translates to:
+  /// **'Search depth'**
+  String get searchDepth;
+
+  /// No description provided for @searchDepthBasic.
+  ///
+  /// In en, this message translates to:
+  /// **'Basic'**
+  String get searchDepthBasic;
+
+  /// No description provided for @searchDepthAdvanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Advanced'**
+  String get searchDepthAdvanced;
+
+  /// No description provided for @searchNoCredentials.
+  ///
+  /// In en, this message translates to:
+  /// **'No API key required'**
+  String get searchNoCredentials;
+
+  /// No description provided for @searchProviderDocumentation.
+  ///
+  /// In en, this message translates to:
+  /// **'Get API key'**
+  String get searchProviderDocumentation;
+
+  /// No description provided for @searchTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test search'**
+  String get searchTest;
+
+  /// No description provided for @searchQueryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter search keywords'**
+  String get searchQueryHint;
+
+  /// No description provided for @searchConfigurationInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the service name, URL and API key.'**
+  String get searchConfigurationInvalid;
+
+  /// No description provided for @searchSelectService.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a search service or configure one in settings.'**
+  String get searchSelectService;
 }
 
 class _AppLocalizationsDelegate

@@ -43,11 +43,6 @@ class WebSearchReceipt extends StatelessWidget {
       children: [
         const SizedBox(height: 8),
         Text(l.v2SearchSources, style: Theme.of(context).textTheme.titleSmall),
-        Text(
-          result['provider'] == 'duckduckgo'
-              ? l.v2SearchDuckDuckGo
-              : l.v2SearchBing,
-        ),
         if (items.isEmpty) Text(l.v2SearchNoResults),
         for (final item in items) ...[
           ListTile(

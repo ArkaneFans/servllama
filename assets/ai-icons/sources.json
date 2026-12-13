@@ -116,6 +116,29 @@
       "file": "mcp.svg",
       "source": "package/icons/mcp.svg",
       "sha256": "8670df38c9558de3cdd98d8b39ee6cbaf1c929377cffc5952e9b02f9bf9429b3"
+    },
+    {
+      "file": "bing.svg",
+      "source": "package/icons/bing-color.svg",
+      "sha256": "0690e17df0de27573b4a5aab62a7d1fa35bc2210577147c2553b1a8c041b4fd9"
+    },
+    {
+      "file": "tavily.svg",
+      "source": "package/icons/tavily-color.svg",
+      "sha256": "2dec98b9ce5a9dd1edc52d4f8a4de7bbabe82f710dd224931f19c6bf5e3ccaff"
+    },
+    {
+      "file": "searxng.svg",
+      "source": "package/icons/searxng-color.svg",
+      "sha256": "4a2fec312abb559030f07fd53a3b8e6ffcd93d32ec0f8cf7ad12b79a3cead88f"
+    }
+  ],
+  "externalFiles": [
+    {
+      "file": "duckduckgo.svg",
+      "source": "https://duckduckgo.com/assets/logo_header.v109.svg",
+      "sha256": "a552810b288ab1511f5ad547957de90d44b4245c364b60a2a90a437532e16f21",
+      "copyright": "DuckDuckGo"
     }
   ]
 }

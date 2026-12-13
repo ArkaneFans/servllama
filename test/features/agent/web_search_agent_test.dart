@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:servllama/core/database/app_database.dart';
 import 'package:servllama/core/logging/app_logger.dart';
 import 'package:servllama/features/agent/models/web_search.dart';
+import 'package:servllama/features/search/models/search_service_config.dart';
+import 'package:servllama/features/search/repositories/search_repository.dart';
 import 'package:servllama/features/agent/repositories/agent_repository.dart';
 import 'package:servllama/features/agent/services/agent_tool_service.dart';
 import 'package:servllama/features/agent/services/web_search_service.dart';
@@ -32,7 +34,10 @@ void main() {
   late int requests;
   Completer<void>? delayed, started;
 
-  ChatRunConfig config({bool tools = true}) => ChatRunConfig(
+  ChatRunConfig config({
+    bool tools = true,
+    SearchServiceConfig? searchService,
+  }) => ChatRunConfig(
     assistant: assistant,
     connection: AiConnection(
       id: 'local',
@@ -45,6 +50,15 @@ void main() {
     key: '',
     modelId: 'model',
     isLocal: true,
+    search: SearchExecutionConfig(
+      searchService ??
+          const SearchServiceConfig(
+            id: 'bing',
+            name: 'Bing',
+            provider: WebSearchProvider.bing,
+          ),
+      maxResults: 3,
+    ),
   );
   Future<void> reopen(String id, {bool tools = true}) async {
     await session.close();
@@ -71,6 +85,22 @@ void main() {
         started!.complete();
         await Future.any([delayed!.future, cancelled!]);
       }
+      if (request.uri.host == 'api.deepseek.com' ||
+          request.uri.host == 'search.example') {
+        return ResponseBody.fromString(
+          jsonEncode({
+            'results': [
+              {
+                'title': 'Search result',
+                'url': 'https://docs.example/guide',
+                'summary': 'Detailed summary',
+                'content': 'Search excerpt',
+              },
+            ],
+          }),
+          200,
+        );
+      }
       return searchHtml(bingSearchFixture);
     });
     service = AgentToolService(
@@ -83,10 +113,10 @@ void main() {
     assistant = const Assistant(
       id: 'assistant',
       name: 'Assistant',
-      tools: ['web_search'],
-      webSearch: WebSearchOptions(maxResults: 3),
+      searchEnabled: true,
     );
     await assistants.saveAssistant(assistant);
+    await SearchRepository(db).initialize();
     token = CancelToken();
     await seedAgentRun(db, 'run');
     session = await service.open('run', 'conversation', config(), token);
@@ -120,11 +150,10 @@ void main() {
       );
       final receipt = (await service.repository.history('conversation')).single;
       expect(receipt.state, 'succeeded');
-      expect(receipt.payload['search'], {'provider': 'bing', 'maxResults': 3});
-      expect(
-        config().snapshot()['assistant']['webSearch'],
-        receipt.payload['search'],
-      );
+      expect(receipt.payload, isNot(contains('search')));
+      expect(jsonDecode(result.text), isNot(contains('provider')));
+      expect(config().snapshot()['assistant']['searchEnabled'], isTrue);
+      expect(config().snapshot(), isNot(contains('search')));
       expect((await session.invoke(call)).text, result.text);
       expect(requests, 1);
     },
@@ -133,15 +162,13 @@ void main() {
   test(
     'search is never exposed without the assistant grant or provider tool support',
     () async {
-      assistant = assistant.changed({'tools': <String>[]});
+      assistant = assistant.changed({'searchEnabled': false});
       await assistants.saveAssistant(assistant);
       await reopen('disabled');
       expect(session.definitions, isEmpty);
       expect((await session.invoke(call)).isError, isTrue);
       expect(requests, 0);
-      assistant = assistant.changed({
-        'tools': ['web_search'],
-      });
+      assistant = assistant.changed({'searchEnabled': true});
       await assistants.saveAssistant(assistant);
       await reopen('unsupported', tools: false);
       expect(session.definitions, isEmpty);
@@ -151,58 +178,141 @@ void main() {
   );
 
   test(
-    'changing providers revokes the pending search rather than switching its destination',
+    'DeepSeek exposes its query limit and records ordinary search results',
     () async {
-      delayed = Completer<void>();
-      started = Completer<void>();
-      final expectation = expectLater(
-        session.invoke(call),
-        throwsA(isA<DioException>()),
+      const deepseek = SearchServiceConfig(
+        id: 'deepseek',
+        name: 'DeepSeek',
+        provider: WebSearchProvider.deepseek,
+        apiKey: 'test-key',
       );
-      await started!.future;
-      await assistants.saveAssistant(
-        assistant.changed({
-          'webSearch': const WebSearchOptions(
-            provider: WebSearchProvider.duckduckgo,
-          ).toJson(),
-        }),
+      await SearchRepository(db).save(deepseek);
+      await session.close();
+      token = CancelToken();
+      await seedAgentRun(db, 'deepseek-run');
+      final run = config(searchService: deepseek);
+      session = await service.open('deepseek-run', 'conversation', run, token);
+      final schema = session.definitions
+          .singleWhere((tool) => tool.name == 'web_search')
+          .schema;
+      expect(schema['properties']['query']['maxLength'], 128);
+      final result = await session.invoke(call);
+      expect(result.isError, isFalse);
+      expect(
+        (jsonDecode(result.text)['items'] as List).single['snippet'],
+        'Detailed summary',
       );
-      await service.revalidate();
-      await expectation;
-      expect(token.isCancelled, isTrue);
-      expect(requests, 1);
+      expect(run.snapshot(), isNot(contains('search')));
       final receipt = (await service.repository.history('conversation')).single;
-      expect(receipt.state, 'cancelled');
-      expect(receipt.payload['search']['provider'], 'bing');
+      expect(receipt.state, 'succeeded');
+      expect(jsonEncode(receipt.payload), isNot(contains('test-key')));
+      final unicode = await session.invoke(
+        AiToolCall(
+          id: 'unicode-query',
+          name: 'web_search',
+          arguments: {'query': '😀' * 128},
+        ),
+      );
+      expect(unicode.isError, isFalse);
+      final invalid = await session.invoke(
+        AiToolCall(
+          id: 'too-long',
+          name: 'web_search',
+          arguments: {'query': 'x' * 129},
+        ),
+      );
+      expect(invalid.isError, isTrue);
+      expect(requests, 2);
     },
   );
 
   test(
-    'legacy assistants keep search disabled; settings persist and limit edits apply next run',
+    'SearXNG authentication stays out of run snapshots and search receipts',
     () async {
-      final legacy = Assistant.fromJson({
-        'id': 'legacy',
-        'name': 'Old assistant',
-      });
-      expect(legacy.tools, isEmpty);
-      expect(legacy.webSearch.provider, WebSearchProvider.bing);
-      expect(legacy.webSearch.maxResults, 5);
-      final updated = assistant.changed({
-        'webSearch': const WebSearchOptions(maxResults: 8).toJson(),
-      });
-      await assistants.saveAssistant(updated);
-      expect((await assistants.assistants()).single.webSearch.maxResults, 8);
-      expect(config().authorizedBy(updated, null), isTrue);
-      expect(config().assistant.webSearch.maxResults, 3);
-      await expectLater(
-        assistants.saveAssistant(
-          Assistant(
-            id: 'bad',
-            name: 'Bad',
-            webSearch: const WebSearchOptions(maxResults: 50),
-          ),
-        ),
-        throwsFormatException,
+      const searxng = SearchServiceConfig(
+        id: 'self',
+        name: 'SearXNG',
+        provider: WebSearchProvider.searxng,
+        baseUrl: 'https://search.example',
+        engines: 'google,duckduckgo',
+        language: 'zh-CN',
+        username: 'demo',
+        password: 'private-search-password',
+      );
+      await SearchRepository(db).save(searxng);
+      await session.close();
+      token = CancelToken();
+      await seedAgentRun(db, 'searxng-run');
+      final run = config(searchService: searxng);
+      session = await service.open('searxng-run', 'conversation', run, token);
+      final result = await session.invoke(call);
+      expect(result.isError, isFalse);
+      expect(
+        (jsonDecode(result.text)['items'] as List).single['snippet'],
+        'Search excerpt',
+      );
+      final receipt = (await service.repository.history('conversation')).single;
+      expect(receipt.state, 'succeeded');
+      expect(
+        jsonEncode(run.snapshot()),
+        isNot(contains('private-search-password')),
+      );
+      expect(
+        jsonEncode(receipt.payload),
+        isNot(contains('private-search-password')),
+      );
+      expect(jsonDecode(result.text), isNot(contains('username')));
+    },
+  );
+
+  test(
+    'global provider changes apply next run and do not redirect an active search',
+    () async {
+      delayed = Completer<void>();
+      started = Completer<void>();
+      final result = session.invoke(call);
+      await started!.future;
+      await SearchRepository(db).select('duckduckgo');
+      await service.revalidate();
+      expect(token.isCancelled, isFalse);
+      delayed!.complete();
+      expect((await result).isError, isFalse);
+      expect(
+        (await SearchRepository(db).execution())!.service.id,
+        'duckduckgo',
+      );
+      expect(config().search!.service.id, 'bing');
+    },
+  );
+
+  test('revoking the assistant switch cancels a pending search', () async {
+    delayed = Completer<void>();
+    started = Completer<void>();
+    final expectation = expectLater(
+      session.invoke(call),
+      throwsA(isA<DioException>()),
+    );
+    await started!.future;
+    await assistants.saveAssistant(assistant.changed({'searchEnabled': false}));
+    await service.revalidate();
+    await expectation;
+    expect(token.isCancelled, isTrue);
+    expect(requests, 1);
+    expect(
+      (await service.repository.history('conversation')).single.state,
+      'cancelled',
+    );
+  });
+
+  test(
+    'deleting the service returns a tool error without issuing a request',
+    () async {
+      await SearchRepository(db).delete('bing');
+      expect((await session.invoke(call)).isError, isTrue);
+      expect(requests, 0);
+      expect(
+        (await service.repository.history('conversation')).single.state,
+        'failed',
       );
     },
   );

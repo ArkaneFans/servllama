@@ -10,6 +10,13 @@ const bingSearchFixture = '''
 </ol></body></html>
 ''';
 
+const duckDuckGoSearchFixture = '''
+<html><body><div class="result">
+<a class="result__a" href="https://docs.example/guide">Guide &amp; reference</a>
+<span class="result__snippet">Example documentation excerpt.</span>
+</div></body></html>
+''';
+
 Dio searchTestDio(
   FutureOr<ResponseBody> Function(RequestOptions, Future<void>?) respond,
 ) => Dio()..httpClientAdapter = _SearchAdapter(respond);

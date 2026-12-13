@@ -4,8 +4,9 @@
 
 1. `main` completes business-data admission before constructing providers:
    credential migration, legacy Hive/message-store import, independent MNN
-   inventory registration, old missing-model SQL cleanup and interrupted
-   Run/tool recovery. Pending Hive import uses `BootstrapGate` for the existing
+   inventory registration, old missing-model SQL cleanup, search configuration
+   migration and interrupted Run/tool recovery. Pending Hive import uses
+   `BootstrapGate` for the existing
    choice, skip and retry flow; admission failures use the same retry entry.
 2. `ServLlamaApp` displays `MainScaffold` while locale, theme, timeout, runtime
    status and assistant metadata restore independently. `AppProviderScope`

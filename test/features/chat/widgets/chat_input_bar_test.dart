@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:servllama/features/agent/models/web_search.dart';
 import 'package:servllama/features/chat/models/chat_model_icon_data.dart';
 import 'package:servllama/features/chat/widgets/chat_input_bar.dart';
+import 'package:servllama/features/search/widgets/search_provider_icon.dart';
 import 'package:servllama/l10n/generated/app_localizations.dart';
 import 'package:servllama/shared/widgets/ai_identity_icon.dart';
 
 void main() {
   Widget harness({
     ChatModelIconData? modelIcon,
+    WebSearchProvider? searchProvider,
+    bool searchEnabled = false,
     double bottomSafeArea = 0,
     double keyboardInset = 0,
   }) {
@@ -47,6 +51,9 @@ void main() {
             pendingImageAttachments: const [],
             onRemoveImageAttachment: (_) {},
             modelIcon: modelIcon,
+            searchProvider: searchProvider,
+            searchEnabled: searchEnabled,
+            onOpenSearch: () {},
           ),
         ),
       ),
@@ -126,5 +133,51 @@ void main() {
       ),
       findsNothing,
     );
+  });
+
+  testWidgets('shows a neutral search glyph without a selected service', (
+    tester,
+  ) async {
+    await tester.pumpWidget(harness());
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('chat_search_button')),
+        matching: find.byIcon(Icons.travel_explore),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('shows provider logos only when search is enabled', (
+    tester,
+  ) async {
+    for (final provider in WebSearchProvider.values) {
+      for (final enabled in [false, true]) {
+        await tester.pumpWidget(
+          harness(searchProvider: provider, searchEnabled: enabled),
+        );
+        await tester.pumpAndSettle();
+        final button = find.byKey(const Key('chat_search_button'));
+        final icon = find.descendant(
+          of: button,
+          matching: find.byType(SearchProviderIcon),
+        );
+        if (enabled) {
+          expect(tester.widget<SearchProviderIcon>(icon).provider, provider);
+          expect(tester.widget<SearchProviderIcon>(icon).size, 20);
+        } else {
+          expect(icon, findsNothing);
+        }
+        expect(
+          find.descendant(
+            of: button,
+            matching: find.byIcon(Icons.travel_explore),
+          ),
+          enabled ? findsNothing : findsOneWidget,
+        );
+      }
+    }
+    expect(tester.takeException(), isNull);
   });
 }

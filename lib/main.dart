@@ -17,6 +17,7 @@ import 'package:servllama/core/logging/file_log_sink.dart';
 import 'package:servllama/core/services/native_licenses.dart';
 import 'package:servllama/app/bootstrap/bootstrap_gate.dart';
 import 'package:servllama/core/database/credential_migration.dart';
+import 'package:servllama/features/search/repositories/search_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -73,6 +74,7 @@ Future<void> _initializeBusiness(
     final models = UnifiedModelRepository(database: await AppDatabase.shared());
     await models.registerLegacyMnnInventory();
     await models.cleanupLegacyMissingModels();
+    await SearchRepository(await AppDatabase.shared()).initialize();
     await GenerationRunRepository(await AppDatabase.shared()).recover();
     await AgentToolService.create();
     AppLogger.instance.event(

@@ -2359,7 +2359,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get v2SearchInvalidResponse =>
-      'The provider returned an unrecognized search page. Try later or select another provider.';
+      'The provider returned an unrecognized search response. Try later or select another provider.';
 
   @override
   String get v2SearchTooLarge =>
@@ -3255,4 +3255,78 @@ class AppLocalizationsEn extends AppLocalizations {
   String chatTimelineDuration(String seconds) {
     return '$seconds s';
   }
+
+  @override
+  String get searchServices => 'Search services';
+
+  @override
+  String get searchAddService => 'Add search service';
+
+  @override
+  String get searchManageServices => 'Manage search services';
+
+  @override
+  String get searchServicesDescription => 'Configure web search services';
+
+  @override
+  String get searchServicesEmpty =>
+      'No search services. Add a provider to get started.';
+
+  @override
+  String searchDeleteConfirm(String name) {
+    return 'Delete “$name”? If selected, choose another service before searching.';
+  }
+
+  @override
+  String get searchCommonOptions => 'Common settings';
+
+  @override
+  String get searchServiceConfiguration => 'Service configuration';
+
+  @override
+  String get searchServiceUrl => 'Service URL';
+
+  @override
+  String get searchRegionOptional => 'Region (optional)';
+
+  @override
+  String get searchEnginesOptional => 'Search engines (optional)';
+
+  @override
+  String get searchLanguageOptional => 'Language (optional)';
+
+  @override
+  String get searchUsernameOptional => 'Username (optional)';
+
+  @override
+  String get searchPasswordOptional => 'Password (optional)';
+
+  @override
+  String get searchDepth => 'Search depth';
+
+  @override
+  String get searchDepthBasic => 'Basic';
+
+  @override
+  String get searchDepthAdvanced => 'Advanced';
+
+  @override
+  String get searchNoCredentials => 'No API key required';
+
+  @override
+  String get searchProviderDocumentation => 'Get API key';
+
+  @override
+  String get searchTest => 'Test search';
+
+  @override
+  String get searchQueryHint => 'Enter search keywords';
+
+  @override
+  String get searchConfigurationInvalid =>
+      'Check the service name, URL and API key.';
+
+  @override
+  String get searchSelectService =>
+      'Select a search service or configure one in settings.';
 }

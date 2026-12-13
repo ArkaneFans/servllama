@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:servllama/app/app_palette.dart';
+import 'package:servllama/features/agent/models/web_search.dart';
 import 'package:servllama/features/assistants/models/assistant.dart';
 import 'package:servllama/features/assistants/widgets/reasoning_level_icon.dart';
 import 'package:servllama/features/assistants/widgets/reasoning_level_picker.dart';
 import 'package:servllama/features/chat/models/chat_model_icon_data.dart';
 import 'package:servllama/features/chat/widgets/chat_image_widgets.dart';
+import 'package:servllama/features/search/widgets/search_provider_icon.dart';
 import 'package:servllama/l10n/l10n.dart';
 import 'package:servllama/shared/widgets/ai_identity_icon.dart';
 
@@ -33,6 +35,9 @@ class ChatInputBar extends StatelessWidget {
     this.supportsThinking = false,
     this.reasoningLevel = ReasoningLevel.auto,
     this.onOpenReasoning,
+    this.searchEnabled = false,
+    this.searchProvider,
+    this.onOpenSearch,
   });
 
   final TextEditingController controller;
@@ -61,6 +66,9 @@ class ChatInputBar extends StatelessWidget {
   final bool supportsThinking;
   final ReasoningLevel reasoningLevel;
   final VoidCallback? onOpenReasoning;
+  final bool searchEnabled;
+  final WebSearchProvider? searchProvider;
+  final VoidCallback? onOpenSearch;
 
   @override
   Widget build(BuildContext context) {
@@ -188,6 +196,26 @@ class ChatInputBar extends StatelessWidget {
                           size: 20,
                         ),
                       ),
+                    IconButton(
+                      key: const Key('chat_search_button'),
+                      tooltip: l.v2ToolSearch,
+                      onPressed: isSending ? null : onOpenSearch,
+                      style: actionStyle.copyWith(
+                        foregroundColor: WidgetStateProperty.resolveWith(
+                          (states) =>
+                              states.contains(WidgetState.disabled) ||
+                                  !searchEnabled
+                              ? c.onSurfaceVariant
+                              : c.primary,
+                        ),
+                      ),
+                      icon: !searchEnabled || searchProvider == null
+                          ? const Icon(Icons.travel_explore, size: 20)
+                          : SearchProviderIcon(
+                              provider: searchProvider!,
+                              size: 20,
+                            ),
+                    ),
                     const Spacer(),
                     IconButton(
                       key: const Key('chat_gallery_button'),

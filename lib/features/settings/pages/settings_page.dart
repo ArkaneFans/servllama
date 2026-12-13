@@ -26,6 +26,7 @@ import 'package:servllama/l10n/l10n.dart';
 import 'package:servllama/shared/widgets/settings_menu_tile.dart';
 import 'package:servllama/shared/widgets/mcp_icon.dart';
 import 'package:servllama/shared/widgets/settings_section.dart';
+import 'package:servllama/features/search/pages/search_services_page.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -108,6 +109,14 @@ class SettingsPage extends StatelessWidget {
                           title: l10n.v2Skills,
                           subtitle: l10n.settingsSkillsSubtitle,
                           onTap: () => _push(context, const SkillsPage()),
+                        ),
+                        SettingsMenuTile(
+                          key: const Key('settings_search_services_tile'),
+                          icon: Icons.travel_explore,
+                          title: l10n.searchServices,
+                          subtitle: l10n.searchServicesDescription,
+                          onTap: () =>
+                              _push(context, const SearchServicesPage()),
                         ),
                         SettingsMenuTile(
                           key: const Key('settings_mcp_tile'),
