@@ -2,17 +2,27 @@
 
 ## Product flow
 
-The chat input search button opens a picker with Off, configured services and a
-management link. Choosing a service selects it globally and enables search for
-the current assistant. Off changes only the assistant switch. Conversations
-using the same assistant share that switch. Users can enable search and choose a
-service before selecting a model, including when the current model does not
+The chat input search button shows the selected provider's logo when search is
+enabled, and uses a neutral search icon when search is off or no service is selected.
+It opens a sheet with a search switch, a settings
+button and configured services. Toggling the switch keeps the sheet open and
+changes only the current assistant's setting. The settings button opens service
+management. Choosing a service selects it globally, enables search and closes
+the sheet. The service list appears only when search is enabled, with the selected
+service highlighted. Turning search off hides the list and preserves the selection;
+the settings button remains available.
+Conversations using the same assistant share the switch. Users can enable search
+and choose a service before selecting a model, including when the current model does not
 support tools. Search tools are sent only to models with tool-calling support;
 the model decides when to search.
 
 Settings → Search services manages named configurations, ordering, deletion and
 the common result limit (default 5, range 1–10). Each editor includes a search
 test using its draft configuration, independent of chat and model inference.
+Service selection is controlled from the chat sheet.
+Service lists display names and bundled provider logos, without subtitles or a
+current-service label in settings. The same logos appear in the add-service sheet
+and chat picker; asset sources are recorded in `assets/ai-icons/sources.json`.
 Bing and DuckDuckGo use public HTML pages. Tavily uses its search API; SearXNG
 uses the configured instance's JSON search endpoint.
 

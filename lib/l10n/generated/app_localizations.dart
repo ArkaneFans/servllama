@@ -5900,7 +5900,7 @@ abstract class AppLocalizations {
   /// No description provided for @searchServicesDescription.
   ///
   /// In en, this message translates to:
-  /// **'Configure search providers. The selected service is shared across assistants.'**
+  /// **'Configure web search services'**
   String get searchServicesDescription;
 
   /// No description provided for @searchServicesEmpty.
@@ -5908,18 +5908,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No search services. Add a provider to get started.'**
   String get searchServicesEmpty;
-
-  /// No description provided for @searchCurrentService.
-  ///
-  /// In en, this message translates to:
-  /// **'Current service'**
-  String get searchCurrentService;
-
-  /// No description provided for @searchUseService.
-  ///
-  /// In en, this message translates to:
-  /// **'Use this service'**
-  String get searchUseService;
 
   /// No description provided for @searchDeleteConfirm.
   ///
@@ -5998,18 +5986,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Check the service name, URL and API key.'**
   String get searchConfigurationInvalid;
-
-  /// No description provided for @searchPickerDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Allow the model to search the web. This switch is shared by conversations using this assistant.'**
-  String get searchPickerDescription;
-
-  /// No description provided for @searchOff.
-  ///
-  /// In en, this message translates to:
-  /// **'Off'**
-  String get searchOff;
 
   /// No description provided for @searchSelectService.
   ///

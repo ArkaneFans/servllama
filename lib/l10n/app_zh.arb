@@ -1327,10 +1327,8 @@
   "searchServices": "搜索服务",
   "searchAddService": "添加搜索服务",
   "searchManageServices": "管理搜索服务",
-  "searchServicesDescription": "配置网络搜索供应商，当前服务由所有助手共享。",
+  "searchServicesDescription": "配置联网搜索服务",
   "searchServicesEmpty": "尚未配置搜索服务，请添加供应商。",
-  "searchCurrentService": "当前服务",
-  "searchUseService": "设为当前服务",
   "searchDeleteConfirm": "删除“{name}”？若正在使用，删除后需要重新选择搜索服务。",
   "@searchDeleteConfirm": {
     "placeholders": {
@@ -1351,7 +1349,5 @@
   "searchTest": "搜索测试",
   "searchQueryHint": "输入搜索关键词",
   "searchConfigurationInvalid": "请检查服务名称、地址和 API Key。",
-  "searchPickerDescription": "允许模型使用所选服务搜索网络。此开关由当前助手的所有会话共享。",
-  "searchOff": "关闭",
   "searchSelectService": "请选择搜索服务，或前往设置添加。"
 }

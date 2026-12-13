@@ -75,6 +75,7 @@ void main() {
       expect(find.text('关于'), findsWidgets);
       expect(find.text(l.settingsThemeModeSubtitle), findsOneWidget);
       expect(find.text(l.settingsMcpSubtitle), findsOneWidget);
+      expect(find.text('配置联网搜索服务'), findsOneWidget);
     });
 
     testWidgets('updates MaterialApp themeMode from bottom sheet', (

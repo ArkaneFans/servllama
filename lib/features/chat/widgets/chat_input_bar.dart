@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:servllama/app/app_palette.dart';
+import 'package:servllama/features/agent/models/web_search.dart';
 import 'package:servllama/features/assistants/models/assistant.dart';
 import 'package:servllama/features/assistants/widgets/reasoning_level_icon.dart';
 import 'package:servllama/features/assistants/widgets/reasoning_level_picker.dart';
 import 'package:servllama/features/chat/models/chat_model_icon_data.dart';
 import 'package:servllama/features/chat/widgets/chat_image_widgets.dart';
+import 'package:servllama/features/search/widgets/search_provider_icon.dart';
 import 'package:servllama/l10n/l10n.dart';
 import 'package:servllama/shared/widgets/ai_identity_icon.dart';
 
@@ -34,6 +36,7 @@ class ChatInputBar extends StatelessWidget {
     this.reasoningLevel = ReasoningLevel.auto,
     this.onOpenReasoning,
     this.searchEnabled = false,
+    this.searchProvider,
     this.onOpenSearch,
   });
 
@@ -64,6 +67,7 @@ class ChatInputBar extends StatelessWidget {
   final ReasoningLevel reasoningLevel;
   final VoidCallback? onOpenReasoning;
   final bool searchEnabled;
+  final WebSearchProvider? searchProvider;
   final VoidCallback? onOpenSearch;
 
   @override
@@ -205,7 +209,12 @@ class ChatInputBar extends StatelessWidget {
                               : c.primary,
                         ),
                       ),
-                      icon: const Icon(Icons.travel_explore, size: 20),
+                      icon: !searchEnabled || searchProvider == null
+                          ? const Icon(Icons.travel_explore, size: 20)
+                          : SearchProviderIcon(
+                              provider: searchProvider!,
+                              size: 20,
+                            ),
                     ),
                     const Spacer(),
                     IconButton(

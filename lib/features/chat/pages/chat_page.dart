@@ -1,4 +1,6 @@
 import 'package:servllama/features/search/widgets/search_picker.dart';
+import 'package:servllama/features/search/providers/search_provider.dart';
+import 'package:servllama/features/agent/models/web_search.dart';
 import 'package:servllama/features/server/pages/server_page.dart';
 import 'package:servllama/shared/widgets/app_message.dart';
 import 'package:servllama/shared/widgets/app_scaffold.dart';
@@ -96,6 +98,7 @@ class _ChatViewState extends State<_ChatView> {
       if (!mounted) {
         return;
       }
+      unawaited(context.read<SearchProvider?>()?.ensureLoaded());
       unawaited(
         runUiAction(
           context,
@@ -832,6 +835,9 @@ class _ChatInputPanel extends StatelessWidget {
           reasoningLevel: snapshot.reasoningLevel,
           searchEnabled: context.select<ChatProvider, bool>(
             (p) => p.searchEnabled,
+          ),
+          searchProvider: context.select<SearchProvider?, WebSearchProvider?>(
+            (p) => p?.selected?.provider,
           ),
           onOpenSearch: !snapshot.canOpenModels
               ? null

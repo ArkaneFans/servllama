@@ -5,6 +5,7 @@ import 'package:servllama/features/agent/models/web_search.dart';
 import 'package:servllama/features/search/models/search_service_config.dart';
 import 'package:servllama/features/search/pages/search_service_editor.dart';
 import 'package:servllama/features/search/providers/search_provider.dart';
+import 'package:servllama/features/search/widgets/search_provider_icon.dart';
 import 'package:servllama/l10n/l10n.dart';
 import 'package:servllama/shared/widgets/app_scaffold.dart';
 import 'package:servllama/shared/widgets/async_action.dart';
@@ -49,7 +50,7 @@ class _SearchServicesPageState extends State<SearchServicesPage> {
             for (final type in WebSearchProvider.values)
               ListTile(
                 title: Text(type.displayName),
-                leading: const Icon(Icons.travel_explore),
+                leading: SearchProviderIcon(provider: type),
                 onTap: () => Navigator.pop(context, type),
               ),
           ],
@@ -118,10 +119,7 @@ class _SearchServicesPageState extends State<SearchServicesPage> {
                       padding: const EdgeInsets.symmetric(vertical: 32),
                       child: Text(l.searchServicesEmpty),
                     )
-                  : Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Text(l.searchServicesDescription),
-                    ),
+                  : null,
               itemCount: p.services.length,
               onReorder: (from, to) {
                 if (to > from) to--;
@@ -136,29 +134,12 @@ class _SearchServicesPageState extends State<SearchServicesPage> {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Card(
                     child: ListTile(
-                      leading: const Icon(Icons.travel_explore),
+                      leading: SearchProviderIcon(provider: service.provider),
                       title: Text(service.name),
-                      subtitle: Text(
-                        service.id == p.selectedId
-                            ? '${service.provider.displayName} · ${l.searchCurrentService}'
-                            : service.provider.displayName,
-                      ),
                       onTap: () => _edit(service),
                       trailing: PopupMenuButton<String>(
-                        onSelected: (action) {
-                          if (action == 'delete') {
-                            unawaited(_delete(service));
-                          } else {
-                            unawaited(
-                              runUiAction(context, () => p.select(service.id)),
-                            );
-                          }
-                        },
+                        onSelected: (_) => unawaited(_delete(service)),
                         itemBuilder: (_) => [
-                          PopupMenuItem(
-                            value: 'select',
-                            child: Text(l.searchUseService),
-                          ),
                           PopupMenuItem(
                             value: 'delete',
                             child: Text(l.commonDelete),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:servllama/features/search/pages/search_services_page.dart';
 import 'package:servllama/features/search/providers/search_provider.dart';
+import 'package:servllama/features/search/widgets/search_provider_icon.dart';
 import 'package:servllama/l10n/l10n.dart';
 import 'package:servllama/shared/widgets/async_action.dart';
 
@@ -27,20 +28,32 @@ class _SearchPicker extends StatefulWidget {
 
 class _SearchPickerState extends State<_SearchPicker> {
   bool busy = false;
+  late bool enabled;
   @override
   void initState() {
     super.initState();
+    enabled = widget.enabled;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(context.read<SearchProvider>().ensureLoaded());
     });
   }
 
-  Future<void> _choose(String? id) async {
+  Future<void> _setEnabled(bool value) async {
     if (busy) return;
     setState(() => busy = true);
     await runUiAction(context, () async {
-      if (id != null) await context.read<SearchProvider>().select(id);
-      await widget.onChanged(id != null);
+      await widget.onChanged(value);
+      if (mounted) setState(() => enabled = value);
+    });
+    if (mounted) setState(() => busy = false);
+  }
+
+  Future<void> _choose(String id) async {
+    if (busy) return;
+    setState(() => busy = true);
+    await runUiAction(context, () async {
+      await context.read<SearchProvider>().select(id);
+      await widget.onChanged(true);
       if (mounted) Navigator.pop(context);
     });
     if (mounted) setState(() => busy = false);
@@ -50,6 +63,10 @@ class _SearchPickerState extends State<_SearchPicker> {
   Widget build(BuildContext context) {
     final p = context.watch<SearchProvider>();
     final l = context.l10n;
+    final colors = Theme.of(context).colorScheme;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+    );
     return SafeArea(
       child: ConstrainedBox(
         constraints: BoxConstraints(
@@ -59,52 +76,77 @@ class _SearchPickerState extends State<_SearchPicker> {
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           children: [
-            Text(l.v2ToolSearch, style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 8),
-            Text(l.searchPickerDescription),
-            ListTile(
-              key: const Key('search_picker_off'),
-              title: Text(l.searchOff),
-              leading: Icon(
-                !widget.enabled
-                    ? Icons.radio_button_checked
-                    : Icons.radio_button_unchecked,
-              ),
-              onTap: busy ? null : () => _choose(null),
-            ),
-            if (!p.loaded && p.error == null) const LinearProgressIndicator(),
-            if (p.error != null)
-              TextButton(onPressed: p.load, child: Text(l.v2ToolRetryLoad)),
-            if (p.loaded && p.services.isEmpty) Text(l.searchServicesEmpty),
-            if (p.loaded && widget.enabled && p.selected == null)
-              Text(l.searchSelectService),
-            for (final service in p.services)
-              ListTile(
-                key: ValueKey('search_picker_${service.id}'),
-                title: Text(service.name),
+            Material(
+              color: colors.surfaceContainerLow,
+              shape: shape,
+              child: ListTile(
+                key: const Key('search_picker_toggle'),
+                shape: shape,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                minLeadingWidth: 24,
+                horizontalTitleGap: 12,
+                title: Text(l.v2ToolSearch),
                 leading: Icon(
-                  widget.enabled && p.selectedId == service.id
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_unchecked,
+                  Icons.travel_explore,
+                  color: enabled ? colors.primary : colors.onSurfaceVariant,
                 ),
-                onTap: busy || !service.isConfigured
-                    ? null
-                    : () => _choose(service.id),
-              ),
-            const Divider(),
-            ListTile(
-              key: const Key('search_picker_manage'),
-              title: Text(l.searchManageServices),
-              leading: const Icon(Icons.settings_outlined),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: busy
-                  ? null
-                  : () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const SearchServicesPage(),
+                onTap: busy ? null : () => _setEnabled(!enabled),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      key: const Key('search_picker_manage'),
+                      tooltip: l.searchManageServices,
+                      icon: const Icon(Icons.settings_outlined),
+                      onPressed: busy
+                          ? null
+                          : () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const SearchServicesPage(),
+                              ),
+                            ),
+                    ),
+                    Semantics(
+                      label: l.v2ToolSearch,
+                      child: Switch(
+                        key: const Key('search_picker_switch'),
+                        value: enabled,
+                        onChanged: busy ? null : _setEnabled,
                       ),
                     ),
+                  ],
+                ),
+              ),
             ),
+            if (enabled) ...[
+              const SizedBox(height: 12),
+              if (!p.loaded && p.error == null) const LinearProgressIndicator(),
+              if (p.error != null)
+                TextButton(onPressed: p.load, child: Text(l.v2ToolRetryLoad)),
+              if (p.loaded && p.services.isEmpty) Text(l.searchServicesEmpty),
+              if (p.loaded && p.selected == null) Text(l.searchSelectService),
+              for (final service in p.services)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Material(
+                    color: p.selectedId == service.id
+                        ? colors.primaryContainer
+                        : Colors.transparent,
+                    shape: shape,
+                    child: ListTile(
+                      key: ValueKey('search_picker_${service.id}'),
+                      shape: shape,
+                      leading: SearchProviderIcon(provider: service.provider),
+                      title: Text(service.name),
+                      selected: p.selectedId == service.id,
+                      selectedColor: colors.onPrimaryContainer,
+                      onTap: busy || !service.isConfigured
+                          ? null
+                          : () => _choose(service.id),
+                    ),
+                  ),
+                ),
+            ],
           ],
         ),
       ),

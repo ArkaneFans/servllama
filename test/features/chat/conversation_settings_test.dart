@@ -32,6 +32,8 @@ import 'package:servllama/features/chat/repositories/chat_session_repository.dar
 import 'package:servllama/features/chat/services/chat_protocol_client.dart';
 import 'package:servllama/features/chat/widgets/chat_session_drawer_section.dart';
 import 'package:servllama/features/chat/widgets/chat_speech_button.dart';
+import 'package:servllama/features/agent/models/web_search.dart';
+import 'package:servllama/features/search/widgets/search_provider_icon.dart';
 import 'package:servllama/features/speech/models/speech_models.dart';
 import 'package:servllama/l10n/generated/app_localizations.dart';
 import 'package:servllama/shared/widgets/async_action.dart';
@@ -347,24 +349,86 @@ void main() {
           } else {
             await assistants.updateAssistant('a', {'chatTarget': null});
           }
-          await search.ensureLoaded();
         });
         expect(chat.targetCapabilities.supportsTools, false);
         expect(chat.currentTarget != null, hasModel);
         await tester.pumpWidget(app(const ChatPage(), search: search));
         await tester.pumpAndSettle();
+        await changeOnScreen(tester, () async {}, () => search.loaded);
+        final searchButton = find.byKey(const Key('chat_search_button'));
+        final searchIcon = find.descendant(
+          of: searchButton,
+          matching: find.byType(SearchProviderIcon),
+        );
+        expect(search.selected?.provider, WebSearchProvider.bing);
+        expect(searchIcon, findsNothing);
+        expect(
+          find.descendant(
+            of: searchButton,
+            matching: find.byIcon(Icons.travel_explore),
+          ),
+          findsOneWidget,
+        );
         await tester.tap(find.byKey(const Key('chat_search_button')));
         await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('search_picker_duckduckgo')),
+          findsNothing,
+        );
+        await changeOnScreen(
+          tester,
+          () => tester.tap(find.byKey(const Key('search_picker_switch'))),
+          () => chat.searchEnabled,
+        );
+        expect(
+          tester.widget<SearchProviderIcon>(searchIcon).provider,
+          WebSearchProvider.bing,
+        );
         await changeOnScreen(
           tester,
           () => tester.tap(
             find.byKey(const ValueKey('search_picker_duckduckgo')),
           ),
-          () => chat.searchEnabled,
+          () => search.selectedId == 'duckduckgo' && chat.canManageSessions,
         );
         expect(search.selectedId, 'duckduckgo');
         expect(chat.currentAssistant!.searchEnabled, true);
         expect(chat.targetCapabilities.supportsTools, false);
+        expect(
+          tester.widget<SearchProviderIcon>(searchIcon).provider,
+          WebSearchProvider.duckduckgo,
+        );
+        await changeOnScreen(tester, () async {
+          unawaited(chat.setSearchEnabled(false));
+        }, () => !chat.searchEnabled);
+        expect(search.selectedId, 'duckduckgo');
+        expect(searchIcon, findsNothing);
+        expect(
+          find.descendant(
+            of: searchButton,
+            matching: find.byIcon(Icons.travel_explore),
+          ),
+          findsOneWidget,
+        );
+        await changeOnScreen(tester, () async {
+          unawaited(chat.setSearchEnabled(true));
+        }, () => chat.searchEnabled);
+        expect(
+          tester.widget<SearchProviderIcon>(searchIcon).provider,
+          WebSearchProvider.duckduckgo,
+        );
+        await changeOnScreen(tester, () async {
+          unawaited(search.delete('duckduckgo'));
+        }, () => search.selected == null);
+        expect(search.selected, isNull);
+        expect(searchIcon, findsNothing);
+        expect(
+          find.descendant(
+            of: searchButton,
+            matching: find.byIcon(Icons.travel_explore),
+          ),
+          findsOneWidget,
+        );
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
       },

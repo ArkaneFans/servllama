@@ -3266,18 +3266,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchManageServices => 'Manage search services';
 
   @override
-  String get searchServicesDescription =>
-      'Configure search providers. The selected service is shared across assistants.';
+  String get searchServicesDescription => 'Configure web search services';
 
   @override
   String get searchServicesEmpty =>
       'No search services. Add a provider to get started.';
-
-  @override
-  String get searchCurrentService => 'Current service';
-
-  @override
-  String get searchUseService => 'Use this service';
 
   @override
   String searchDeleteConfirm(String name) {
@@ -3322,13 +3315,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get searchConfigurationInvalid =>
       'Check the service name, URL and API key.';
-
-  @override
-  String get searchPickerDescription =>
-      'Allow the model to search the web. This switch is shared by conversations using this assistant.';
-
-  @override
-  String get searchOff => 'Off';
 
   @override
   String get searchSelectService =>

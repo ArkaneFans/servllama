@@ -1528,10 +1528,8 @@
   "searchServices": "Search services",
   "searchAddService": "Add search service",
   "searchManageServices": "Manage search services",
-  "searchServicesDescription": "Configure search providers. The selected service is shared across assistants.",
+  "searchServicesDescription": "Configure web search services",
   "searchServicesEmpty": "No search services. Add a provider to get started.",
-  "searchCurrentService": "Current service",
-  "searchUseService": "Use this service",
   "searchDeleteConfirm": "Delete “{name}”? If selected, choose another service before searching.",
   "@searchDeleteConfirm": {
     "placeholders": {
@@ -1552,7 +1550,5 @@
   "searchTest": "Test search",
   "searchQueryHint": "Enter search keywords",
   "searchConfigurationInvalid": "Check the service name, URL and API key.",
-  "searchPickerDescription": "Allow the model to search the web. This switch is shared by conversations using this assistant.",
-  "searchOff": "Off",
   "searchSelectService": "Select a search service or configure one in settings."
 }

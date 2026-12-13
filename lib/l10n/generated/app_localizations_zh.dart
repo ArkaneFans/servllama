@@ -3083,16 +3083,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get searchManageServices => '管理搜索服务';
 
   @override
-  String get searchServicesDescription => '配置网络搜索供应商，当前服务由所有助手共享。';
+  String get searchServicesDescription => '配置联网搜索服务';
 
   @override
   String get searchServicesEmpty => '尚未配置搜索服务，请添加供应商。';
-
-  @override
-  String get searchCurrentService => '当前服务';
-
-  @override
-  String get searchUseService => '设为当前服务';
 
   @override
   String searchDeleteConfirm(String name) {
@@ -3134,12 +3128,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get searchConfigurationInvalid => '请检查服务名称、地址和 API Key。';
-
-  @override
-  String get searchPickerDescription => '允许模型使用所选服务搜索网络。此开关由当前助手的所有会话共享。';
-
-  @override
-  String get searchOff => '关闭';
 
   @override
   String get searchSelectService => '请选择搜索服务，或前往设置添加。';
