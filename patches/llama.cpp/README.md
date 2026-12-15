@@ -1,45 +1,28 @@
-# llama.cpp Android JNI server
+# llama.cpp Android 原生构建说明
 
-`0002-servllama-jni-server.patch` and the headers in `jni/` expose the server's
-JNI lifecycle, device probe and logging interfaces. Android/Gradle builds the
-application bridge separately. See [the integration design](../../docs/engineering/llama-jni-backends.md)
-for runtime ownership and backend behavior.
+本目录维护 ServLlama 对上游 `llama.cpp` 的补丁、JNI 桥接头文件和 Android 构建脚本：
 
-The patch targets v1.1.1 and preserves the upstream model-state SSE cleanup.
-The UI build supports `ui/apps/chat` and the earlier `tools/ui` layout.
+- `0002-servllama-jni-server.patch` 与 `jni/` 头文件为 `llama-server` 暴露 JNI 生命周期、设备探测和日志回调接口（目标版本 `v1.1.1`）。
+- Android 侧桥接库 `libservllama_llama_jni.so` 由 Gradle 独立编译；运行时机制见 [docs/engineering/llama-jni-backends.md](../../docs/engineering/llama-jni-backends.md)。
+- `0001-hexagon-skip-unsupported-devices.patch` 是早期 `v0.4.1` 的历史参考，当前 JNI 流程不再应用。
 
-## CI build and import
+## CI 全量构建与导入（推荐）
 
-Run `.github/workflows/build-llama-server-android.yml` manually with
-`llama_cpp_tag`: a tag, branch or commit, defaulting to `v1.1.1`. CI records the
-requested ref and actual commit, applies the JNI patch, builds the matching Web
-UI from its lockfile, then builds CPU, OpenCL, Hexagon and DSP skels in the
-Snapdragon toolchain image. The workflow and native manifest define the runtime
-and toolchain versions.
+手动触发 `.github/workflows/build-llama-server-android.yml`，通过 `llama_cpp_tag` 指定 tag、branch 或 commit（默认 `v1.1.1`）。CI 会在 Snapdragon 工具链镜像中应用补丁、构建对应版本的 Web UI（兼容 `ui/apps/chat` 与旧版 `tools/ui`），并编译 CPU、OpenCL、Hexagon 与 DSP skel。
 
-The requested revision must work with the JNI patch and toolchain; failures
-report patch or compiler diagnostics. Unpatched upstream libraries do not
-expose the interfaces required by the application.
-
-Copy these archive directories over the matching ServLlama checkout:
+构建完成后，将归档中的以下内容覆盖到 ServLlama 仓库对应路径：
 
 - `android/app/src/main/jniLibs/arm64-v8a/`
-- `assets/bin/llama_server_manifest.json`
-- `native/llama/source.json`, `android-arm64-v8a.json` and `accelerators.android-arm64-v8a.json`
+- `assets/bin/llama_server_manifest.json`（仅记录应用内展示用的 llama.cpp 版本号）
+- `native/llama/source.json`、`android-arm64-v8a.json`、`accelerators.android-arm64-v8a.json`
 
-`assets/bin/llama_server_manifest.json` contains only the llama.cpp version for
-display in the application. Update it when importing a new bundle. The native manifest
-records source, ABI, build inputs, toolchain, Web UI fingerprint and library
-hashes for build records and manual audits. APK builds package the libraries
-without comparing their hashes or local build inputs to these records. The
-archive also includes `SHA256SUMS` and the upstream license.
+> 原生清单用于记录源码 commit、工具链、ABI 和产物哈希，便于审计；APK 打包直接使用 `jniLibs` 中的 `.so`，运行时通过 JNI ABI 版本校验兼容性。
 
-## Local host build
+## 本地仅重建主机库
 
-This recipe rebuilds the server, core libraries and CPU variants while retaining
-OpenCL / Hexagon / DSP files pinned by
-`native/llama/accelerators.android-arm64-v8a.json`. Prepare those files in the
-application's JNI directory, then check out the recorded source and build its UI:
+如果只想重编 `llama-server`、核心库和 CPU 变体，可保留 `native/llama/accelerators.android-arm64-v8a.json` 中已有的 OpenCL / Hexagon / DSP 文件。
+
+1. 先准备好上述加速器文件到 `android/app/src/main/jniLibs/arm64-v8a/`，再拉取对应源码并构建 Web UI：
 
 ```powershell
 git clone https://github.com/ggml-org/llama.cpp.git native-cache/llama.cpp
@@ -48,7 +31,7 @@ git -C native-cache/llama.cpp checkout $llamaSource.commit
 python tool/build_llama_ui.py
 ```
 
-Run the host build in Linux or WSL with NDK r27d:
+2. 在 Linux 或 WSL 下使用 NDK r27d 执行主机库构建（API 28、静态 `libc++`、多 CPU 变体、16 KiB ELF 对齐）：
 
 ```bash
 export ANDROID_NDK_ROOT=/path/to/android-ndk-r27d
@@ -59,34 +42,25 @@ bash /path/to/servllama/patches/llama.cpp/build_jni_host_android.sh \
   /path/to/native-build
 ```
 
-The script applies the JNI patch, copies support headers, verifies retained
-accelerators and regenerates the native manifests. It uses API 28, static libc++,
-runtime CPU variants and 16 KiB ELF alignment.
+脚本会自动打上 JNI 补丁、拷贝头文件、核验保留的加速器库并重新生成 `native/llama/` 清单。
 
-## Full Snapdragon build
+## 全量 Snapdragon 镜像构建
 
-`build_snapdragon_android.sh` is the CI recipe for rebuilding host and accelerator
-libraries together. Install `CMakeUserPresets.servllama.json` as the source's
-`CMakeUserPresets.json`, build its Web UI, and run the script in the workflow's
-Snapdragon image with `DEST_JNI` set to the output directory.
+需要同时重建主机库和 OpenCL / Hexagon 加速库时，使用 `build_snapdragon_android.sh`（与 CI 同一套脚本）：将 `CMakeUserPresets.servllama.json` 拷贝为源码目录的 `CMakeUserPresets.json`，先构建好 Web UI，再在 Snapdragon 工具链镜像中设置 `DEST_JNI` 运行脚本。
 
-Keep llama.cpp compatible with the image's Hexagon SDK/tools. DSP skels are
-Hexagon ELFs and must not be stripped with the Android NDK. Vendor OpenCL and
-FastRPC clients come from the device and are not bundled. The historical
-`0001-hexagon-skip-unsupported-devices.patch` is a reference for v0.4.1 and is not
-applied by the JNI workflow.
+注意事项：
+- DSP skel 是 Hexagon ELF，**不能用 Android NDK 的 strip 工具裁剪**。
+- 厂商 OpenCL 与 FastRPC 客户端由手机系统提供，不要打进 APK。
 
-## Verification
+## 验证
 
-Run Flutter analysis and relevant tests, Android `:app:testReleaseUnitTest`,
-the C++ tests in `test/native/`, and the patch preparation tests:
+改动补丁、构建脚本或导入新产物后，按需跑以下检查：
 
-```powershell
-python -m unittest discover -s test/tool -p '*_test.py'
-```
-
-After a Flutter Release build, run `python tool/verify_android_bundle.py <apk>`
-and verify manifest/version, signing and ZIP alignment. Device checks should
-cover CPU/Hexagon inference, cancellation, model switching and stopping.
-Application `.so` files, source caches and local dependency overrides remain
-ignored; source patches and native manifests belong in the repository.
+- Flutter：`flutter analyze` 与相关 `flutter test`
+- Android 原生单测：`./gradlew :app:testReleaseUnitTest`（位于 `android/`）
+- C++ 与打包脚本单测：`test/native/` 下的测试以及：
+  ```powershell
+  python -m unittest discover -s test/tool -p '*_test.py'
+  ```
+- APK 产物检查：Release 打包后运行 `python tool/verify_android_bundle.py <apk>`。真机重点测 CPU / Hexagon 推理、中途取消、切换模型和停止释放。
+- 仓库提交时只保留补丁、脚本和清单文件，`.so` 产物与 `native-cache/` 不入库。

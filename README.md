@@ -73,18 +73,18 @@ Cloud chat does not require starting the local server.
 
 - **Local and cloud models:** support OpenAI-compatible, Anthropic, and Gemini APIs alongside on-device GGUF and MNN models.
 - **Your own assistants:** give each assistant a name, instructions, model, generation settings, and enabled tools.
-- **Conversation management:** streaming replies, collapsible reasoning, Markdown and code blocks, supported image input, conversation search, drafts, message editing, and reply versions.
+- **Conversation management:** streaming replies, collapsible reasoning with adjustable thinking depth, Markdown and code blocks, image input for vision models, conversation search, drafts, message editing, and reply versions.
 
 ### Local Models and Serving
 
 - **Two inference engines:** [llama.cpp](https://github.com/ggml-org/llama.cpp) for GGUF files, and [MNN](https://github.com/alibaba/MNN) for complete MNN model directories.
 - **Model discovery and downloads:** browse featured models or search Hugging Face and ModelScope; pause, resume, retry, and switch download sources.
-- **Model management:** import, rename, delete, and configure installed models, including compatible vision projectors for GGUF models.
+- **Model management:** copy-import or reference external model paths directly without duplicating files, plus rename, delete, configuration, and compatible `mmproj` vision projectors for GGUF models.
 - **A server on your phone:** publish a local model to other clients, with configurable ports, loopback or LAN access, optional API-key authentication, and foreground service notifications.
 
 ### Tools, Skills, and MCP
 
-- **Built-in tools:** web search, current time, and questions that let the model ask you for clarification.
+- **Built-in tools:** web search (Bing, DuckDuckGo, Tavily, SearXNG, and DeepSeek), current time, and prompts that let the model ask you for clarification.
 - **Skills:** import Markdown or ZIP packages, or paste skill instructions, and enable them for an assistant. Skills provide instructions and resources; packaged scripts are not executed.
 - **Remote MCP:** connect HTTP/SSE MCP servers, discover their tools, and manage which tools an assistant can use. Tool calls have visible records and approval prompts where required.
 
@@ -125,11 +125,11 @@ Both engines support `GET /v1/models` and `POST /v1/chat/completions`, including
 
 ## Usage and Privacy Notes
 
-- **Local does not mean every feature is offline.** Cloud providers receive the conversation content you send to them; search and remote tools receive the inputs needed for their tasks. Choose services you trust.
-- **Speech stays local.** Transcription does not automatically upload the original audio or send a chat message. Speech synthesis and recognition are in-app features, not endpoints of the local LLM API.
-- **Protect LAN access.** Listening on all interfaces exposes your server to connected Wi-Fi, hotspot, and VPN networks. Set an API key and use a trusted network.
-- **Background limits still apply.** If Android stops the service, allow notifications, background activity, and auto-start where available, and review battery optimization settings.
-- **Models and devices differ.** Supported languages, vision, tools, GPU acceleration, and output quality depend on the model and device. Initial loading or GPU tuning can take time; try CPU or a higher-precision setting if output is unreliable. Downloaded models have their own licenses.
+- **Offline vs. online boundaries:** installed local LLMs and offline speech work completely offline; cloud providers, web search, and remote MCP send the inputs required for their tasks to the services you configure.
+- **On-device speech:** recording and transcription run locally without auto-uploading audio or sending chat messages. Speech is an in-app feature and is not exposed as an HTTP API endpoint.
+- **Protect LAN access:** listening on all interfaces exposes your local server to other devices on the same Wi-Fi, hotspot, or VPN. Set an API key and use a trusted network.
+- **Background limits:** if Android stops the local server in the background, allow notifications and background activity and adjust battery optimization as needed.
+- **Model and hardware differences:** vision, tool calling, hardware acceleration (OpenCL / Vulkan / Hexagon), and output quality depend on the model and device. Initial loading or hardware tuning can take time; switch to CPU or higher precision if output is unreliable, and review model licenses before downloading.
 
 ## Feedback and Contribution
 

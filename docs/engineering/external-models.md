@@ -1,74 +1,27 @@
-# External local models
+# 外部本地模型
 
-The model library offers two actions under its add button:
+模型库右上角的添加按钮提供两种本地导入方式：
 
-- **Copy model to ServLlama** keeps the existing GGUF/SAF MNN import flow.
-- **Use external model** registers a real filesystem path without copying
-  source model files. GGUF selects a file; MNN selects a complete directory.
+- **复制到 ServLlama**：沿用原有流程，将 GGUF 或经 SAF 选择的 MNN 目录复制到应用私有目录。
+- **使用外部模型**：直接登记手机存储中的真实路径，不复制模型文件。GGUF 选择单个文件，MNN 选择完整模型目录。
 
-## File selection and permissions
+## 文件选择与存储权限
 
-`ModelFileBrowser` lists only immediate child directories and GGUF files.
-`ModelFilePickerPage` provides directory navigation, a storage-root shortcut,
-and a current-directory selection button for MNN. It is not a general document
-manager: there is no search, editing, cloud-provider support or SAF URI mapping.
-The first version browses the device's primary shared storage.
+- 内置轻量浏览器 `ModelFileBrowser` / `ModelFilePickerPage` 用于浏览主共享存储，只展示直接子目录和 `.gguf` 文件，并提供根目录快捷跳转和“选择当前目录”（MNN 用）按钮。
+- **不要拿 `file_picker` 返回的路径当外部模型路径**：Android 下 `file_picker` 会把选中文件拷贝到应用缓存目录。
+- 仅在打开外部选择器时按需申请存储权限：Android 11+（API 30+）申请 `MANAGE_EXTERNAL_STORAGE`（所有文件访问），Android 9–10（API 28–29）申请旧版读取权限（Android 10 配合 `requestLegacyExternalStorage`）。复制导入不需要这项权限。
 
-The Android host requests storage access only when the external picker opens:
-`MANAGE_EXTERNAL_STORAGE` on API 30+, and legacy read access on API 28-29.
-Android 10 uses `requestLegacyExternalStorage`. Copy imports do not require
-this new authorization. All-files access is subject to Google Play policy.
+## 登记与管理规则
 
-Do not use Android `file_picker` results as external paths: its file-selection
-implementation copies the selected document to app cache.
+- 外部模型复用 `model_assets` 表，通过 `storage_owner = 'external'` 区分，按 `(engine, path)` 去重。
+- 仅在登记时读取必要元数据（GGUF 文件大小，MNN 目录大小与能力标记）；启动和列表刷新直接读 SQL，不检查外部文件是否存在。源文件被外部移动或删掉时，会在实际加载时由引擎报错。
+- **不修改用户源文件**：
+  - 外部改名只更新 SQL 中的 `name` 和 `runtime_id`，保持资产 `id` 和源路径不变。
+  - 移除外部模型只删 SQL 登记并清空当前选中引用，保留源文件和聊天历史。
+  - 外部 GGUF 投影器（`mmproj`）复用同一外部选择器，更换或移除时只解除引用，不删文件。
+  - 外部 MNN 改名或移除时会顺手清理 `mnn_engine` 私有目录下的运行缓存（mmap/GPU 缓存），缓存清理失败不影响已提交的记录变更。
 
-## Persistence and ownership
+## 引擎加载
 
-Reuse `model_assets` with `storage_owner='external'`. No schema migration or
-second model catalog is needed. GGUF details remain in the existing `gguf`
-manifest; external MNN capabilities, directory size and registration time live
-in its manifest. Every LLM's `runtime_id` follows its registered model name.
-Duplicate paths reuse the existing registration. Names use the shared name
-coordinator and never rename the external source.
-
-External entries are not checked for existence during list refresh, startup
-or before loading. They remain ready until the user removes their registration;
-an unavailable or invalid source fails through the existing engine load flow.
-There is no automatic copying, missing-file cleanup, watcher or recovery.
-GGUF size is optional selection-time metadata. MNN directory size and optional
-capabilities are read as model metadata when registering/loading, without
-validating referenced files. Library refresh and startup use the persisted
-size instead of scanning external directories.
-
-Removal deletes the registration row and clears current model selection
-references while preserving conversation history and source files. Model-library
-IDs use the stable SQLite asset ID; engine-facing runtime IDs remain separate.
-External rename updates the name and runtime ID while keeping
-the SQLite asset ID and source path unchanged. Renaming/removing external MNN
-models clears their old private runtime caches; failed cache cleanup does not
-undo the committed record change. External GGUF
-projectors use the same external picker; replacement/removal detaches references
-without deleting files. Managed models keep their existing file operations.
-
-## Engine loading
-
-llama.cpp receives the registered GGUF/projector paths as normal CLI arguments.
-MNN uses the plugin's public `loadModelFromPath` API and the same runtime/session
-pipeline as imported models. The plugin owns no external-model registry.
-The plugin defaults model IDs to directory names. ServLlama explicitly passes
-the SQL `runtime_id` to external loading, so a registered name can differ from
-the source directory name. Chat sends the runtime ID, never the display label.
-Generated mmap/GPU caches stay in the plugin's private runtime directory and
-are keyed by the effective model ID. Cache APIs do not require a model record,
-so former names remain clearable. Renames refresh saved runtime selections and
-assistant model snapshots. No hash-ID compatibility or data migration is added
-for this unreleased feature; older development references should be re-added.
-
-The internal and external model library reads SQL directly. Private MNN imports
-and downloads register their metadata explicitly; old private models are added
-once by a separate startup registration step, independent of Hive migration. Library reads neither scan model folders
-nor check GGUF/projector existence. Private model deletion removes files first
-(skipping absent files), then removes the SQL row without a deletion state.
-
-Tests cover absent external files, source-preserving operations, SQL registration,
-native path dispatch, directory selection and the unchanged copy-import action.
+- **llama.cpp**：直接将登记的 GGUF 和 `mmproj` 路径作为启动参数传入。
+- **MNN**：调用 `mnn_engine` 的 `loadModelFromPath` 接口，与私有导入模型共用同一套加载与会话管线。由于插件默认用目录名作为模型 ID，ServLlama 会显式传入 SQL 中的 `runtime_id`，使外部模型支持自定义重命名而不改源目录名；生成的 mmap/GPU 缓存仍保存在插件私有目录下并按该 ID 索引。

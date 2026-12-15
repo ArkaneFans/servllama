@@ -1,78 +1,27 @@
-# llama.cpp server launch settings
+# llama.cpp 服务器启动配置
 
-`ServerLaunchSettings` is the immutable launch snapshot. `ServerLaunchSettingsLoader`
-persists preferences through `KvStorage`, and `ServerLaunchArgsBuilder` produces argv.
-Settings apply on the next start without restarting a running server. The
-controls below belong to llama.cpp; MNN uses its own configuration.
+`ServerLaunchSettings` 保存启动配置快照，经 `ServerLaunchSettingsLoader` 读写 `KvStorage`，由 `ServerLaunchArgsBuilder` 生成最终启动参数。所有修改在下次启动时生效，不会打断正在运行的服务。以下配置仅用于 llama.cpp，MNN 使用独立配置。
 
-## Embeddings
+## Embedding 与 Pooling
 
-The Advanced section ends with **Enable embeddings**, off by default. It adds
-`--embeddings` to support requests such as `/v1/embeddings`. Chat and embedding
-capabilities depend on the model and pooling configuration; model switching
-and chat use the existing runtime flow.
+- **启用 Embedding**（默认关闭）：添加 `--embeddings`，使服务支持 `/v1/embeddings` 等向量接口。实际能力仍取决于模型本身。
+- **Pooling 方式**：默认省略 `--pooling` 以沿用模型元数据；开启 Embedding 时可显式选择 `last`、`mean` 或 `cls`（关闭开关后仍保留原选项）。`none` 与 `/v1/embeddings` 不兼容，`rank` 仅用于重排，因此界面不提供这两项。
 
-Pooling defaults to model metadata by omitting `--pooling`. Explicit choices
-are `last`, `mean` and `cls`, shown and applied only while embeddings are enabled.
-Disabling the toggle preserves the selection. `none` is incompatible with
-`/v1/embeddings`, and `rank` is for reranking, so neither is offered.
+## KV Cache 量化
 
-## KV cache
+- K 和 V 各自独立选择，对应 `--cache-type-k` 与 `--cache-type-v`，默认值均为 `f16`。
+- 可选类型：`f32`、`f16`、`bf16`、`q8_0`、`q4_0`、`q4_1`、`iq4_nl`、`q5_0`、`q5_1`。具体支持情况由模型和后端决定。
+- 量化 V 需要开启 Flash Attention（自动或启用），界面给出提示但不强行改写用户选项，最终兼容性交由 llama.cpp 校验。
 
-K and V have independent selectors mapped to `--cache-type-k` and
-`--cache-type-v`, both defaulting to `f16`. Choices are `f32`, `f16`, `bf16`,
-`q8_0`, `q4_0`, `q4_1`, `iq4_nl`, `q5_0` and `q5_1`; support depends on the
-model/backend. Quantized V requires Flash Attention: the page explains using
-Auto or Enable and leaves the selection to the user. llama.cpp validates native
-compatibility.
+## 自定义启动参数
 
-Missing or unknown preference values use defaults. Reset restores embeddings
-off, model-default pooling and `f16` for both caches.
+- 配置页提供多行 `customArgs` 输入框（原样保存草稿，清空或重置时清除），并附带上游 [llama-server 参数文档](https://github.com/ggml-org/llama.cpp/tree/master/tools/server) 链接。
+- `ServerCustomArgsParser` 支持空格/换行分隔、单双引号、反斜杠转义与折行续接，直接拆分为 `argv` 数组，不做 Shell 展开。
+- **优先级与覆盖**：自定义参数拼在所有自动生成参数（含后端卸载参数）之后；重复标量选项以后者覆盖页面值，但不会回写界面控件。
+- **受保护参数**：主机、端口、API Key、TLS、模型路径/下载源、别名、`mmproj` 以及 router 模型目录/预设归应用统一管理（包括短参数、下划线和等号写法）。遇到受保护参数、未闭合引号、悬空转义或 NUL 字符时，页面直接报校验错误；每次启动（含从聊天页拉起）都会经由同一构建器校验。
 
-## Custom startup arguments
+## 命令预览与日志脱敏
 
-Startup arguments follows Logs and contains the optional multiline `customArgs`
-field. Preferences retain the exact input, including unfinished edits; clearing
-or resetting removes it. The description explains input syntax, overrides and
-model/network restrictions, with a link to the upstream
-[server parameter reference](https://github.com/ggml-org/llama.cpp/tree/master/tools/server).
-
-`ServerCustomArgsParser` handles spaces/newlines, quotes, escaped characters
-and backslash-newline continuations. Single quotes preserve backslashes;
-double quotes preserve ordinary backslashes. Input becomes argv directly,
-without shell expansion. Use llama.cpp's `--option value` syntax.
-
-Custom arguments follow all generated options, including backend offload.
-Later scalar options override page values; repeatable options and boolean
-combinations follow llama.cpp semantics. Effective overrides do not rewrite
-page controls. Unknown options and value/range errors are handled by upstream.
-
-The app owns host, port, API keys, TLS, model paths/download sources, aliases,
-mmproj and router model directories/presets. Protected options include their
-short aliases and underscore/equals spellings. Malformed quotes, trailing
-escapes, NUL and protected options show inline errors. The shared builder
-validates every launch, including starts from chat and model selection.
-
-## Command preview and logs
-
-**View startup command** opens a scrollable, copyable dialog using the current
-configuration, selected GGUF and cached backend probe result. Preview reuses the
-launch builder and does not start or probe the engine. Values are quoted and
-shown in full. No selected model produces placeholders; a missing model record or
-malformed custom input report errors. Actual startup refreshes backend availability.
-
-CPU and JNI share the builder and emit a `Command:` info log containing the
-executable and final arguments. `AppLogger` applies shared credential redaction
-and its message limit. CPU stdout/stderr also pass through a per-process redactor
-for echoed credentials, paths and inline template/grammar values.
-
-JNI uses the upstream parser without an additional native whitelist or logging
-parameter scan. Debug passes verbosity 5 directly; native log delivery and
-cleanup are described in [the JNI design](llama-jni-backends.md).
-
-## Verification
-
-Focused tests cover argument mapping, preference/reset behavior, quoting,
-protected options, overrides, preview/copy and shared model-switch launches.
-Device checks should exercise `/v1/embeddings`, supported KV types and custom
-arguments, including native errors for unsupported combinations.
+- **查看启动命令**：根据当前配置、已选 GGUF 和缓存的设备探测结果生成完整命令供复制，不会触发启动或重新探测（实际启动前会重新探测后端可用性）。
+- CPU 和 JNI 两条路径共用参数构建器，并在启动时输出一条 `Command:` 信息日志，由 `AppLogger` 统一做凭据脱敏和长度截断；CPU 子进程的 `stdout/stderr` 还会经进程级脱敏器过滤回显的凭据、路径以及内联模板/语法内容。
+- 日志级别为 Debug 时向 JNI 传入 verbosity `5`；原生日志回调与清理细节见 [llama-jni-backends.md](llama-jni-backends.md)。

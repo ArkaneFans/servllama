@@ -1,128 +1,54 @@
-# Cold start and idle preparation
+# 冷启动与空闲预热
 
-## Startup flow
+## 启动流程
 
-1. `main` completes business-data admission before constructing providers:
-   credential migration, legacy Hive/message-store import, independent MNN
-   inventory registration, old missing-model SQL cleanup, search configuration
-   migration and interrupted Run/tool recovery. Pending Hive import uses
-   `BootstrapGate` for the existing
-   choice, skip and retry flow; admission failures use the same retry entry.
-2. `ServLlamaApp` displays `MainScaffold` while locale, theme, timeout, runtime
-   status and assistant metadata restore independently. `AppProviderScope`
-   composes the owners without I/O or a combined readiness gate. `ChatPage`
-   loads history after its first frame with `preloadMessages: false`.
-3. After paint, download restoration and MCP startup begin independently of
-   user inactivity. `AppIdleWarmup`, above the Navigator, then runs the finite
-   optional preparation plan described below.
+应用启动分为三个阶段，尽量不阻塞首帧渲染：
 
-Ordinary launches check durable migration markers. MNN registration remains
-independent of the Hive import choice, reads plugin metadata without initializing
-inference, and commits its marker with the SQL registrations. Missing-model
-cleanup follows registration and preserves model files, speech assets and
-history. Credential migration finishes before business providers or MCP startup;
-normal configuration reads then use the existing SQLite/Preferences snapshots.
+1. **启动前数据准备**（`main`）：创建业务 Provider 之前先完成一次性迁移和恢复，包括旧凭据迁移、1.x Hive 数据导入、旧内部 MNN 模型登记、旧 `missing` 记录清理、搜索配置初始化，以及中断 Run/工具状态恢复。若检测到待导入的 Hive 数据或初始化失败，通过 `BootstrapGate` 进入迁移/重试界面。
+2. **首帧展示与独立恢复**（`ServLlamaApp`）：直接渲染 `MainScaffold`，语言、主题、超时、运行时状态和助手元数据各自异步加载，互相不阻塞。`ChatPage` 在首帧绘制后再拉取会话历史（`preloadMessages: false`）。
+3. **后台恢复与空闲预热**：首帧绘制后，下载任务恢复与 MCP 连接立即在后台启动；随后由挂在 `Navigator` 上层的 `AppIdleWarmup` 依次执行轻量的空闲预热任务。
 
-Flutter and Android own launch-screen removal. The app adds no first-frame
-hold, minimum splash duration or startup delay. The initial frame may use system
-locale/theme; applying the restored theme does not animate as a user change.
+常规启动只检查持久化的完成标记。应用不额外延迟首帧或拉长启动屏；首帧可能短暂使用系统默认主题/语言，恢复持久化主题时不播放切换动画。
 
-## Restoration and early interaction
+## 异步恢复与早期交互
 
-Each owner shares its initial read with demand callers. Settings edits join that
-read so restoration cannot overwrite an early edit. Assistant/profile/provider
-pages show their own loading or retry state until their snapshot is ready; a
-failure leaves unrelated routes available. Only first-use assistant seeding
-waits for locale restoration to resolve the initial name from ARB.
+- **避免覆盖早期操作**：各 Provider 的初始读取与按需读取共享同一个 Future，用户在恢复完成前修改设置时会挂接在该读取之后，避免被旧数据覆盖。
+- **不自动触发重操作**：运行时恢复（`EngineRuntimeProvider.ensureRestored`）只同步已有服务状态，不会加载权重、自动起服务或重放中断任务；本地服务选中的模型和助手绑定的聊天模型各自独立。
+- **聊天输入保留**：初始元数据恢复完成后保留用户刚输入到输入框的内容；切换助手或会话时才清空草稿。
+- **按需加载**：模型目录扫描、模型发现列表、语音初始化、历史消息正文和历史日志均在进入对应页面时加载。
 
-Assistant restoration and the model library share the ready-LLM SQL query.
-Inventory scans and native initialization stay outside that read. Model mutations
-commit registrations before refreshing providers, and operations still validate
-missing or disabled references.
+## 空闲预热与 SVG 缓存
 
-Runtime operations join `EngineRuntimeProvider.ensureRestored` before using
-saved selections or native resource ownership. Restoration reads service status
-without loading weights, starting an idle server or replaying interrupted work.
-Explicit chat/server starts use the saved server configuration; model switches
-use `activateModel` and the existing stop/start flow. Runtime selection and the
-assistant's chat target remain separate.
+`ServLlamaApp._warmupTasks` 按顺序执行三类轻量任务：
 
-Chat input stays in memory. Metadata restoration preserves text typed into the
-initial input; assistant/conversation switches clear it. Sending and selection
-wait only for their required metadata, and conversation creation uses its
-existing single-flight guard.
+1. 读取服务器配置、Skill 列表和关于页元数据；
+2. 按当前亮/暗配色预编译内置 AI / MCP / 应用图标的 SVG 字节码（每个空闲时间片编一个）；
+3. 尝试清理待删除的应用自有文件（失败保留记录，留待下次重试）。
 
-## Idle preparation
+预热让位于手势、动画、聊天生成、消息加载、引擎切换、模型变更以及活跃的语音/音频任务；应用退到后台时暂停，回到前台继续。单步预热失败只记录日志，不影响主流程。
 
-The sequential plan in `ServLlamaApp._warmupTasks` contains:
+### BundledSvgCache 注意事项
 
-- Server configuration, the small Skill list and About metadata.
-- Bundled AI/MCP/app SVG bytecode in the current palette, one variant per slot.
-- Pending owned-file deletion intents, last; failures remain durable for retry.
+- `BundledSvgCache` 缓存编译后的 `ByteData`，渲染和 GPU 资源释放由 `SvgPicture` 负责。MCP 图标共用一份中性编译结果并在绘制时着色，其他图标按主题色编译。
+- **必须先在 UI isolate 读取资源字节，再通过 `SvgBytesLoader` 传入编译**。如果直接把 `AssetBundle` 交给 `SvgAssetLoader`，`flutter_svg` 在 Release 模式下经 `compute` 跨 isolate 编译时会捕获不可发送的缓存 Future 导致崩溃。
 
-Each step waits beyond a requested frame and checks Flutter's idle scheduling
-strategy. Pointer gestures, animations, generation, message loading, engine
-transitions, model mutations and active speech/audio take priority. Backgrounding
-pauses the next step; resuming continues. Disposal abandons pending steps while
-in-flight I/O settles under its original owner. Optional failures are isolated
-and attempted once; demand loaders and explicit retry own recovery.
+## 核心代码位置
 
-Installed-model scans, discovery catalogs, speech initialization, message bodies
-and historical logs load on demand. Speech entry recovers interrupted jobs before
-execution without replaying them. Logs share a bounded historical read. Explicit
-refresh after a mutation reads fresh state. Preparation reuses these owners and
-caches without constructing offstage pages or adding another business scheduler.
-
-`BundledSvgCache` stores compiled `ByteData`; `SvgPicture` owns GPU decoding,
-fitting and disposal. Ready bytes are synchronous, and concurrent demand loads
-share compilation. MCP uses one neutral compiled shape with paint-time tinting
-for its light/dark consumers; other logos retain color-aware compilation.
-
-Asset reads stay on the UI isolate. Only XML bytes and an immutable color theme
-enter the compiler through `SvgBytesLoader`. Passing a live asset bundle to
-`SvgAssetLoader` can capture unsendable cached Futures in flutter_svg's Release
-compute closure. Keep this boundary covered by the device verifier below.
-
-## Core implementation paths
-
-Paths are relative to the repository root.
-
-| Mechanism | Implementation |
+| 职责 | 文件 |
 |---|---|
-| Admission and migration/retry UI | [lib/main.dart](../../lib/main.dart): `_initializeBusiness`; [bootstrap_gate.dart](../../lib/app/bootstrap/bootstrap_gate.dart) |
-| Data migration | [credential_migration.dart](../../lib/core/database/credential_migration.dart), [legacy_importer.dart](../../lib/core/database/legacy_importer.dart), [unified_model_repository.dart](../../lib/core/repositories/unified_model_repository.dart): `registerLegacyMnnInventory`, `cleanupLegacyMissingModels` |
-| App composition, background startup and idle plan | [app.dart](../../lib/app/app.dart): `_startBackground`, `_warmupTasks`; [app_provider_scope.dart](../../lib/app/providers/app_provider_scope.dart) |
-| Idle scheduling and failure isolation | [app_idle_warmup.dart](../../lib/app/bootstrap/app_idle_warmup.dart), [startup_task.dart](../../lib/app/bootstrap/startup_task.dart) |
-| Assistant and runtime restoration | [assistant_provider.dart](../../lib/features/assistants/providers/assistant_provider.dart): `ensureLoaded`; [engine_runtime_provider.dart](../../lib/core/providers/engine_runtime_provider.dart): `ensureRestored` |
-| History and owned-file cleanup | [chat_page.dart](../../lib/features/chat/pages/chat_page.dart), [chat_provider.dart](../../lib/features/chat/providers/chat_provider.dart), [chat_session_repository.dart](../../lib/features/chat/repositories/chat_session_repository.dart) |
-| Shared SVG bytecode and rendering | [bundled_svg_asset.dart](../../lib/shared/widgets/bundled_svg_asset.dart) |
+| 启动初始化与门控 | [lib/main.dart](../../lib/main.dart)、[bootstrap_gate.dart](../../lib/app/bootstrap/bootstrap_gate.dart) |
+| 数据迁移与旧库存整理 | [credential_migration.dart](../../lib/core/database/credential_migration.dart)、[legacy_importer.dart](../../lib/core/database/legacy_importer.dart)、[unified_model_repository.dart](../../lib/core/repositories/unified_model_repository.dart) |
+| 全局装配、后台启动与预热计划 | [app.dart](../../lib/app/app.dart)、[app_provider_scope.dart](../../lib/app/providers/app_provider_scope.dart) |
+| 空闲调度与任务包装 | [app_idle_warmup.dart](../../lib/app/bootstrap/app_idle_warmup.dart)、[startup_task.dart](../../lib/app/bootstrap/startup_task.dart) |
+| 助手与运行时恢复 | [assistant_provider.dart](../../lib/features/assistants/providers/assistant_provider.dart)、[engine_runtime_provider.dart](../../lib/core/providers/engine_runtime_provider.dart) |
+| SVG 字节码缓存 | [bundled_svg_asset.dart](../../lib/shared/widgets/bundled_svg_asset.dart) |
 
-## Verification
+## Release SVG 真机验证
 
-Focused host coverage lives in [test/app/](../../test/app/) (`app_first_frame_test`,
-`bootstrap_gate_test`, `app_idle_warmup_test`, `providers/async_settings_restore_test`),
-[test/core/database/credential_migration_test.dart](../../test/core/database/credential_migration_test.dart),
-[test/core/repositories/mnn_inventory_registration_test.dart](../../test/core/repositories/mnn_inventory_registration_test.dart)
-and [test/shared/widgets/bundled_svg_asset_test.dart](../../test/shared/widgets/bundled_svg_asset_test.dart).
-Check first paint while reads are blocked, local retry, coalesced early demand,
-input preservation, native ownership and idle deferral. SVG tests compare rendered
-pixels in both palettes, including MCP tints and route reentry.
+主机测试不会触发 `flutter_svg` 的 Release isolate 编译路径，涉及图标缓存改动时需在真机跑一次校验包：
 
-Host tests do not exercise flutter_svg's Release compiler isolate. On an idle
-test device, build [tool/verify_bundled_svg.dart](../../tool/verify_bundled_svg.dart):
-
-```text
+```bash
 flutter build apk --release --target-platform android-arm64 --target tool/verify_bundled_svg.dart
 ```
 
-Install with matching signing via `adb install -r` and check `SVG_VERIFY PASS` in
-logcat. Then rebuild/reinstall the normal `lib/main.dart` Release APK. Preserve
-application data throughout. The verifier checks real bundle caches and rendered
-pixels without opening business storage.
-
-Compare repeated ordinary Release cold starts on the same device/data, separately
-from migration or manual retry. Check homepage paint and immediate navigation,
-input, gestures, background/resume and ongoing generation before warmup finishes.
-Use DevTools and Android startup traces; `am start -W` alone does not establish
-business readiness. `StartupTask` logs failures only; successful restoration and
-warmup add no per-task timing logs. Build success does not establish device speed.
+用相同签名 `adb install -r` 安装运行，在 `logcat` 确认出现 `SVG_VERIFY PASS` 后，再装回正常 `lib/main.dart` 的 Release APK（全程可保留应用数据）。

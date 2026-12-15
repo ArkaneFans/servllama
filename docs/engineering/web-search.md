@@ -1,47 +1,30 @@
-# Web search
+# 联网搜索
 
-## Flow
+## 交互与配置
 
-The chat input search button opens a sheet with the assistant's search switch,
-provider selection and a settings shortcut. Enabling search shows the provider
-list; disabling it hides the list and preserves selection. Choosing a provider
-selects it globally, enables search and closes the sheet. The input button shows
-the provider logo when search is enabled with a selected provider, and a neutral
-search icon otherwise.
+- **聊天快捷入口**：点击聊天输入框的搜索按钮可开关当前助手的联网搜索，并切换全局搜索源（附带跳转设置页的入口）。关闭时隐藏搜索源列表但保留上次选中的服务；开启且有可用服务时，输入栏图标显示对应搜索源 Logo。
+- **生效范围**：搜索开关挂在助手上，同一助手下的会话共享；尚未选定模型时也可以预先开启。
+- **服务管理**：在 **设置 → 搜索服务** 中增删、排序、配置和测试各搜索服务，并设置全局结果条数（默认 `5`，范围 `1–10`）。编辑页支持在不进入聊天的情况下直接测试当前草稿配置。
 
-Conversations using the same assistant share the switch. Users can enable search
-before selecting a model. Settings → Search services manages provider
-configurations, ordering, deletion and the result limit (default 5, range 1–10).
-Editors can test their draft configuration independently of chat.
+## 支持的搜索源
 
-## Providers
-
-| Provider | Configuration and requests |
+| 搜索源 | 配置与请求要点 |
 |---|---|
-| Bing | Public HTML search; no API key. |
-| DuckDuckGo | Public HTML search; optional region, default `us-en`, sent as `kl`. |
-| Tavily | JSON API with a configurable endpoint, API key and search depth. |
-| SearXNG | Instance URL, optional comma-separated engines and language; username and password enable HTTP Basic Auth when both are filled in. Passwords are preserved verbatim. |
-| DeepSeek | API key; calls `/v1/tools/search` with the query, count and `need_content: false`. Queries allow up to 128 Unicode characters. Results prefer `summary`, falling back to `snippet`. |
+| Bing | 公共 HTML 搜索，无需 API Key |
+| DuckDuckGo | 公共 HTML 搜索；可选区域参数 `kl`，默认 `us-en` |
+| Tavily | JSON API；可配接口地址、API Key 和搜索深度（`basic` / `advanced`） |
+| SearXNG | 自建实例地址；可选逗号分隔的引擎列表与语言；同时填写用户名和密码时启用 HTTP Basic Auth（密码原样透传） |
+| DeepSeek | 需 API Key；请求 `/v1/tools/search`（传 query、count、`need_content: false`），query 上限 128 个 Unicode 字符，摘要优先取 `summary` 再回退 `snippet` |
 
-## Storage and execution
+## 存储与执行
 
-| Data | Storage |
+| 数据 | 存储位置 |
 |---|---|
-| Assistant search switch | `Assistant.searchEnabled` in SQLite `assistants.config`. |
-| Provider names, order, configuration and credentials | SQLite `search_services`. |
-| Global selected provider ID and result limit | SharedPreferences through `KvStorage`. |
+| 助手搜索开关 | SQLite `assistants.config` 中的 `searchEnabled` |
+| 搜索服务配置、排序与凭据 | SQLite `search_services` 表 |
+| 全局当前选中的服务 ID 与结果条数 | `SharedPreferences`（经 `KvStorage`） |
 
-`ChatRunner` captures the provider configuration and limit in execution memory
-when sending. `AgentToolService` supplies `web_search` according to the assistant
-switch to models with tool-calling support; the model decides when to search.
-Configuration edits affect the next Run. Disabling search cancels the Run;
-deleting a provider blocks further calls and clears selection if it was selected.
-
-Tool parts retain queries, source URLs, titles, excerpts, retrieval time and
-execution state. History remains readable after provider deletion. Configuration
-and credentials stay out of Run snapshots and receipts. Requests share chat
-cancellation and response/result limits; diagnostics record lifecycle metadata.
-
-Initialization seeds Bing/DuckDuckGo and converts legacy assistant search grants
-once. Its SQLite marker prevents deleted configurations from being recreated.
+- 发送消息时，`ChatRunner` 在内存中捕获当前搜索服务配置和条数限制；如果模型支持工具调用且助手开启了搜索，`AgentToolService` 会注入 `web_search` 工具，由模型决定是否调用。
+- 配置修改在下一次 Run 生效；运行中关闭搜索会取消当前 Run；删除正在使用的服务会清空全局选中并阻止后续搜索调用。
+- 工具卡片（`ToolPart`）仅保存查询词、来源 URL、标题、摘要、检索时间和执行状态，删除服务后历史记录依然可读；服务配置和 API Key / 密码不进入 Run 快照、工具回执或日志。
+- 首次初始化时默认写入 Bing 和 DuckDuckGo，并一次性迁移旧版助手的搜索权限（通过 SQLite 标记记录，避免用户删除默认服务后被重复重建）。

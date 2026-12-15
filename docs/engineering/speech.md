@@ -1,75 +1,21 @@
-# Offline Speech Models
+# 离线语音模型与任务
 
-The preset catalog is `assets/speech/catalog.json`. Packages pin each download
-to a repository revision, exact byte length and SHA-256. Installation and ZIP
-import share `SpeechModelService` validation and the unified model index.
+## 模型目录与校验
 
-## CrispASR TTS Preset
+- 预设语音模型目录定义在 `assets/speech/catalog.json`，每个下载包都锁定仓库 revision、精确字节数和 SHA-256。
+- 在线下载与本地 ZIP 导入共用 `SpeechModelService` 的包校验逻辑，并统一登记到 SQLite `model_assets` 表（与语言模型库共用同一索引）。
+- 刷新语音模型列表只读 SQL，不逐个扫盘校验文件；实际执行语音任务前再校验所选模型包完整性。中断的安装任务保留手动继续流程。
 
-The catalog uses **CosyVoice3 0.5B Q4_K** from
-[cstr/cosyvoice3-0.5b-2512-GGUF](https://huggingface.co/cstr/cosyvoice3-0.5b-2512-GGUF),
-revision `aa0ea5eb7279bcf54668bcbaa7348019de7d7178`.
+## CrispASR TTS 预设
 
-- The 786,910,496-byte package includes the Q4_K LLM, Q8_0 flow model, F16
-  HiFT vocoder and baked voice bank. This is approximately 750.5 MiB, or 41%
-  smaller than the previous 1,344,180,928-byte Qwen3-TTS Base package.
-- The upstream model supports Chinese and other languages including English,
-  Japanese, Korean, German, French and Spanish. Language tags in the package
-  mirror the conversion repository's model card; they are not device QA results.
-- The backend uses its default baked voice. No reference recording, cloning
-  encoder or speech-tokenizer download is needed for this synthesis path.
-- Models use Apache-2.0 licensing; the bank also includes FLEURS prompt samples
-  with CC-BY-4.0 terms. Download size does not measure runtime memory or latency.
+当前内置 TTS 预设为 **CosyVoice3 0.5B Q4_K**（来源：[cstr/cosyvoice3-0.5b-2512-GGUF](https://huggingface.co/cstr/cosyvoice3-0.5b-2512-GGUF)，约 750.5 MiB，包含 Q4_K LLM、Q8_0 flow、F16 HiFT vocoder 及内置音色库，支持中/英/日/韩/德/法/西等多语种）。
 
-`SpeechRecipe.crispCosyVoiceTts` dispatches to the existing native
-`cosyvoice3-tts` backend in the pinned CrispASR 0.8.37 bundle. See
-`native/speech/android-arm64-v8a.json` for native provenance. No native rebuild
-or dependency upgrade accompanies this catalog change.
+- 对应 recipe 为 `SpeechRecipe.crispCosyVoiceTts`，直接走固定版本 `CrispASR 0.8.37` 原生库中的 `cosyvoice3-tts` 后端（原生构建清单见 `native/speech/android-arm64-v8a.json`）。
+- CrispASR 会按固定文件名在 LLM 同级目录自动查找 flow、HiFT 和音色库，因此包校验会严格检查这些文件名、大小、GGUF 魔数和哈希。该预设使用默认内置音色，不调用 `setCodecPath()` / `setVoice()`，不提供音色克隆和语速调节。
+- 保留常规合成水印与输出 WAV 的 C2PA 签名，界面仍展示 CrispASR 标记提示。
+- **旧预设兼容**：已安装的 `crispQwenTts` 包和历史任务快照继续受支持，更新目录不会删掉用户已有权重或改选当前 TTS 模型。
 
-CrispASR discovers the flow, HiFT and voice bank by fixed filenames next to the
-LLM. Package validation enforces those names and their placement, as well as
-the usual file sizes, GGUF magic and checksums. The worker does not invoke
-`setCodecPath()` or `setVoice()` for this recipe; native opening loads the
-companions and ordinary synthesis uses the backend's default voice.
+## 删除与聊天联动
 
-The preset exposes neither voice cloning nor synthesis-speed controls. Ordinary
-`synthesize()` watermarking and final WAV C2PA signing remain enabled. The UI
-continues to disclose CrispASR marking even though this recipe cannot clone.
-
-## Existing Installations
-
-The old `crispQwenTts` recipe remains supported for installed/imported packages
-and saved job snapshots. Replacing the catalog entry does not delete existing
-weights, change the user's selected TTS model, or rewrite previous jobs. Users
-can download CosyVoice3 and explicitly select it; no silent model fallback occurs.
-
-## Catalog and deletion
-
-Speech model catalog refresh reads the shared SQL registrations. Opening the
-catalog does not validate every installed model's files; execution still validates
-the selected package before native inference. Interrupted installation states
-retain the existing explicit resume flow.
-
-Model deletion checks residency and active jobs, deletes the owned model folder
-if present, then deletes its SQL row. It writes no `deleting` state and performs
-no automatic deletion on catalog startup. File or SQL failure is reported, and a
-manual retry follows the same sequence. Completed job snapshots and output files
-are preserved. Job/output deletion retains its separate transaction and durable
-file-cleanup mechanism.
-
-## Verification
-
-ASR insertion requires review and writes only to the current in-memory chat
-input. The dialog identifies a changed chat context, and confirmation rechecks
-the current context and replacement text. Enqueue snapshots retain the context
-ID without copying unsent chat text; completed transcripts remain ordinary saved
-speech results.
-
-Host coverage checks catalog metadata, recipe dispatch, GGUF validation,
-companion download/import and model-discovery filtering.
-Run `flutter analyze` and the speech/download discovery tests after changes.
-
-On Android arm64, download the pinned package and synthesize short and multi-
-sentence Chinese and English inputs. Verify playback, export, cancellation,
-FIFO cleanup and long-input completeness. Host tests and model-card language
-claims do not establish device synthesis quality or performance.
+- **删除规则**：与语言模型库一致（见 [model-library-sql-design.md](model-library-sql-design.md)）。确认无驻留和活跃任务后，先删模型目录，再删 SQL 记录；已完成的历史任务快照和输出音频会保留，音频任务和结果有单独的删除清理流程。
+- **ASR 插入聊天草稿**：转写结果插入聊天输入框前需要用户确认，只写入当前内存草稿而不直接发送；如果确认时用户已切到别的会话或助手，弹窗会明确提示并重新核对目标上下文。
