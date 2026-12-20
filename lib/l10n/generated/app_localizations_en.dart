@@ -579,6 +579,26 @@ class AppLocalizationsEn extends AppLocalizations {
       'Improves model loading performance';
 
   @override
+  String get serverConfigCustomEnvironment => 'Custom environment variables';
+
+  @override
+  String get serverConfigCustomEnvironmentDescription =>
+      'Enter one NAME=VALUE per line. Values are passed literally without quotes. Changes apply on the next start.';
+
+  @override
+  String get serverConfigCustomEnvironmentHint =>
+      'GGML_HEXAGON_POWER_MODE=balanced\nGGML_HEXAGON_VERBOSE=1';
+
+  @override
+  String serverConfigCustomEnvironmentInvalidLine(int line) {
+    return 'Invalid environment variable on line $line. Use NAME=VALUE; names must contain letters, digits or underscores and cannot begin with a digit.';
+  }
+
+  @override
+  String get runtimeErrorInvalidServerEnvironment =>
+      'Invalid custom environment variables. Check the server configuration.';
+
+  @override
   String get serverConfigCustomArgs => 'Custom startup arguments';
 
   @override

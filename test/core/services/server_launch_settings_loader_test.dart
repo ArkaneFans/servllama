@@ -29,9 +29,24 @@ void main() {
     expect(settings.cacheTypeK, KvCacheType.f16);
     expect(settings.cacheTypeV, KvCacheType.f16);
     expect(settings.customArgs, isEmpty);
+    expect(settings.customEnvironment, isEmpty);
     expect(settings.mnnBackend, MnnBackend.cpu);
     expect(settings.llamaCppBackend, LlamaCppBackend.cpu);
   });
+
+  test(
+    'environment drafts persist verbatim and clearing removes overrides',
+    () async {
+      const draft =
+          'GGML_HEXAGON_POWER_MODE=balanced\nPATH_HINT= /data/my libraries ';
+      await loader.save(const ServerLaunchSettings(customEnvironment: draft));
+      final restored = await loader.load();
+      expect(restored.customEnvironment, draft);
+      expect(await storage.getString(ServerPrefsKeys.customEnvironment), draft);
+      await loader.save(restored.copyWith(customEnvironment: ''));
+      expect((await loader.load()).customEnvironment, isEmpty);
+    },
+  );
 
   test(
     'one settings snapshot restores endpoint, inference and logging options',

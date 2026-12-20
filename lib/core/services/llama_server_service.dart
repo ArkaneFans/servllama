@@ -24,6 +24,7 @@ abstract interface class LlamaServerProcessService {
   Future<bool> startServer({
     List<String>? args,
     LlamaCppBackend backend = LlamaCppBackend.cpu,
+    Map<String, String> environment = const {},
   });
 
   Future<bool> stopServer();
@@ -116,6 +117,7 @@ class LlamaServerService implements LlamaServerProcessService {
   Future<bool> startServer({
     List<String>? args,
     LlamaCppBackend backend = LlamaCppBackend.cpu,
+    Map<String, String> environment = const {},
   }) async {
     if (isRunning || _isStarting) {
       _logger.warning(
@@ -155,6 +157,7 @@ class LlamaServerService implements LlamaServerProcessService {
           'backend': backend.name,
           'transport': backend == LlamaCppBackend.cpu ? 'process' : 'jni',
           'argument_count': arguments.length,
+          'environment_count': environment.length,
         },
       );
       _logger.info(
@@ -167,6 +170,7 @@ class LlamaServerService implements LlamaServerProcessService {
         final started = await _nativeClient.start(
           backend: backend,
           args: arguments,
+          environment: environment,
         );
         if (!isRunning) await _scheduleForegroundStop();
         return started;
@@ -176,7 +180,10 @@ class LlamaServerService implements LlamaServerProcessService {
         binaryPath,
         arguments,
         runInShell: false,
-        environment: llamaServerLibraryEnvironment(nativeLibraryDir),
+        environment: llamaServerLibraryEnvironment(
+          nativeLibraryDir,
+          overrides: environment,
+        ),
       );
 
       _process = process;

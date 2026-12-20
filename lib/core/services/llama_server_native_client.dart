@@ -4,8 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:servllama/core/logging/app_logger.dart';
 import 'package:servllama/core/models/llama_cpp_backend.dart';
 
-/// Transport for the app-owned JNI worker. Runtime scheduling stays in
-/// EngineRuntimeProvider; this client retains ownership until native cleanup
+/// Transport for the disposable Android JNI process. Runtime scheduling stays in
+/// EngineRuntimeProvider; this client retains ownership until process exit
 /// is confirmed, including when a channel request fails or times out.
 class LlamaServerNativeClient {
   LlamaServerNativeClient({
@@ -42,8 +42,10 @@ class LlamaServerNativeClient {
   Stream<bool> get runningStateStream => _states.stream;
 
   /// This is a registry query, never a JNI call to CLI --list-devices.
-  Future<String> probe() async {
-    final output = await _channel.invokeMethod<String>('probe');
+  Future<String> probe({Map<String, String> environment = const {}}) async {
+    final output = await _channel.invokeMethod<String>('probe', {
+      'environment': Map<String, String>.of(environment),
+    });
     if (output == null) throw StateError('JNI probe returned no result');
     return output;
   }
@@ -51,6 +53,7 @@ class LlamaServerNativeClient {
   Future<bool> start({
     required LlamaCppBackend backend,
     required List<String> args,
+    Map<String, String> environment = const {},
   }) async {
     if (backend == LlamaCppBackend.cpu) {
       throw ArgumentError.value(backend, 'backend', 'CPU uses a subprocess');
@@ -67,6 +70,7 @@ class LlamaServerNativeClient {
             'runId': id,
             'backend': backend.name,
             'args': List<String>.of(args),
+            'environment': Map<String, String>.of(environment),
           })
           .timeout(_operationTimeout);
       if (reply == null) throw StateError('JNI start returned no result');

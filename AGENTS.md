@@ -23,7 +23,7 @@ Flutter 负责 UI、业务数据管理和运行时编排，具体推理交给底
 | 状态与网络 | `Provider`、`Dio` |
 | 数据存储 | `Drift` / SQLite；`Hive` 仅用于 1.x 旧数据只读导入 |
 | 配置与凭据 | `SharedPreferences` + 业务 SQLite；`flutter_secure_storage` 仅在启动迁移时读取并清理旧版凭据 |
-| 本地 LLM | `llama.cpp`（CPU 走独立子进程，Hexagon/OpenCL 走应用内 JNI worker）；MNN 通过 `mnn_engine` 插件调用 |
+| 本地 LLM | `llama.cpp`（CPU 走独立子进程，Hexagon/OpenCL 走独立应用进程中的 JNI worker）；MNN 通过 `mnn_engine` 插件调用 |
 | 离线语音 | `sherpa-onnx`、`CrispASR` 及录音/播放插件 |
 | 平台集成 | Kotlin 桥接、原生动态库与 Android 前台服务 |
 
@@ -54,7 +54,7 @@ tool/           构建、打包、校验与辅助脚本
 ## 开发约定
 
 ### 引擎与运行时
-- **调用边界**：GGUF 统一经 `llama-server` HTTP 接口交互（CPU 保持子进程隔离，加速后端走应用内 JNI），对上游的修改放在 `patches/llama.cpp/`；MNN 只通过 `mnn_engine` 公开 API 调用。
+- **调用边界**：GGUF 统一经 `llama-server` HTTP 接口交互（CPU 保持子进程隔离，加速后端走独立应用进程中的 JNI），对上游的修改放在 `patches/llama.cpp/`；MNN 只通过 `mnn_engine` 公开 API 调用。
 - **核心单例**：本地运行时、模型库、聊天执行、资源协调和语音队列分别由 `EngineRuntimeProvider`、`UnifiedModelRepository`、`ChatRunner`、`ResourceCoordinator`、`SpeechJobService` 统一管理，不要另起平行的目录或调度器。运行与恢复归应用级管理，不绑在单个页面上。
 - **资源共存与清理**：同一时间只运行一个本地 LLM，但可以与离线语音同时存在；ASR 和 TTS 共用语音队列，且语音不能为了抢资源而停掉 LLM。取消 HTTP 请求不等于底层已释放，必须等引擎确认停止/卸载后再归还资源；清理失败时阻止同域新任务启动并支持重试。
 - **模型选择隔离**：助手绑定的聊天模型与服务器页面选中的本地模型分开保存；切回历史会话不能改动选择或自动拉起引擎。目标缺失或已禁用时直接提示，不做静默回退。

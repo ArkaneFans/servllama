@@ -30,14 +30,14 @@ REQUIRED = REQUIRED_DSP_NAMES | {
 }
 JNI_SERVER_EXPORTS = {f"servllama_server_{method}" for method in
                     ("abi", "current_run", "prepare", "abandon", "stop", "run", "probe")}
-JNI_EXPORTS = {f"Java_com_arkanefans_servllama_LlamaNativeHost_native{method}" for method in
+JNI_EXPORTS = {f"Java_com_arkanefans_servllama_LlamaNativeRuntime_native{method}" for method in
                ("Initialize", "CurrentRun", "Prepare", "Abandon", "Stop", "Run", "Probe")}
 # Android public libraries plus the two optional clients declared by the app.
 SYSTEM_LIBRARIES = {
     "libc.so", "libm.so", "libdl.so", "liblog.so", "libandroid.so", "libz.so",
     "libjnigraphics.so", "libEGL.so", "libGLESv2.so", "libGLESv3.so",
     "libvulkan.so", "libOpenSLES.so", "libaaudio.so", "libmediandk.so",
-    "libOpenCL.so", "libcdsprpc.so",
+    "libOpenCL.so", "libcdsprpc.so", "libnativewindow.so",
 }
 
 

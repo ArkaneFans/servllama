@@ -6,12 +6,21 @@ class ServerLaunchArgsBuilder {
   const ServerLaunchArgsBuilder();
 
   /// Formats argv for display/copy while preserving spaces and literal quotes.
-  static String formatCommand(String executable, List<String> arguments) {
+  static String formatCommand(
+    String executable,
+    List<String> arguments, {
+    Map<String, String> environment = const {},
+  }) {
     final plainArgument = RegExp(r'^[a-zA-Z0-9_./:@%+=,-]+$');
     String quote(String value) => plainArgument.hasMatch(value)
         ? value
         : "'${value.replaceAll("'", r"'\''")}'";
-    return [executable, ...arguments].map(quote).join(' ');
+    return [
+      ...environment.entries.map(
+        (entry) => '${entry.key}=${quote(entry.value)}',
+      ),
+      ...[executable, ...arguments].map(quote),
+    ].join(' ');
   }
 
   List<String> build(

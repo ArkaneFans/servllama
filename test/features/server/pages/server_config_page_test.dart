@@ -447,6 +447,7 @@ void main() {
         const savedArgs = '  --threads-batch 6\n--ubatch-size 128  ';
         SharedPreferences.setMockInitialValues({
           ServerPrefsKeys.customArgs: savedArgs,
+          ServerPrefsKeys.customEnvironment: 'GGML_HEXAGON_POWER_MODE=burst',
         });
         final storage = KvStorage();
         final configProvider = ServerConfigProvider(
@@ -500,6 +501,46 @@ void main() {
         );
         final input = tester.widget<TextField>(field);
         expect(find.text('自定义启动参数'), findsOneWidget);
+        final environmentSetting = find.byKey(
+          const Key('server_config_custom_environment'),
+        );
+        final environmentField = find.descendant(
+          of: environmentSetting,
+          matching: find.byType(TextField),
+        );
+        expect(
+          tester.getTopLeft(environmentSetting).dy,
+          lessThan(tester.getTopLeft(setting).dy),
+        );
+        expect(
+          tester.widget<TextField>(environmentField).controller!.text,
+          'GGML_HEXAGON_POWER_MODE=burst',
+        );
+        await tester.ensureVisible(environmentField);
+        await tester.enterText(
+          environmentField,
+          'GGML_HEXAGON_POWER_MODE=balanced',
+        );
+        await tester.pumpAndSettle();
+        expect(
+          configProvider.customEnvironment,
+          'GGML_HEXAGON_POWER_MODE=balanced',
+        );
+        expect(
+          await storage.getString(ServerPrefsKeys.customEnvironment),
+          configProvider.customEnvironment,
+        );
+        await tester.enterText(environmentField, 'INVALID');
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<TextField>(environmentField).decoration!.errorText,
+          contains('第 1 行'),
+        );
+        await tester.enterText(
+          environmentField,
+          'GGML_HEXAGON_POWER_MODE=balanced',
+        );
+        await tester.pumpAndSettle();
         expect(
           tester
               .widget<SettingsSection>(
@@ -576,6 +617,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.widget<TextField>(field).controller?.text, isEmpty);
         expect(await storage.getString(ServerPrefsKeys.customArgs), isEmpty);
+        expect(configProvider.customEnvironment, isEmpty);
+        expect(
+          await storage.getString(ServerPrefsKeys.customEnvironment),
+          isEmpty,
+        );
         expect(serverService.startCalls, 0);
         expect(serverProvider.activeModelId, isNull);
         expect(tester.takeException(), isNull);
@@ -587,6 +633,7 @@ void main() {
       (tester) async {
         SharedPreferences.setMockInitialValues({
           ServerPrefsKeys.apiKey: 'preview-api-key',
+          ServerPrefsKeys.customEnvironment: 'GGML_HEXAGON_POWER_MODE=balanced',
           ServerPrefsKeys.embeddingMode: true,
           ServerPrefsKeys.embeddingPooling: 'last',
           ServerPrefsKeys.cacheTypeK: 'q8_0',
@@ -691,7 +738,9 @@ void main() {
         final command = tester.widget<SelectableText>(commandText).data!;
         expect(
           command,
-          startsWith("'/native libs/libllama-server.so' --host "),
+          startsWith(
+            "GGML_HEXAGON_POWER_MODE=balanced '/native libs/libllama-server.so' --host ",
+          ),
         );
         expect(command, contains('--model /models/test-model/model.gguf'));
         expect(command, contains('--alias test-model'));
@@ -951,6 +1000,7 @@ class _FakeLlamaServerService implements LlamaServerService {
   Future<bool> startServer({
     List<String>? args,
     LlamaCppBackend backend = LlamaCppBackend.cpu,
+    Map<String, String> environment = const {},
   }) async {
     startCalls++;
     return true;

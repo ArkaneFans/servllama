@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:servllama/core/providers/server_config_provider.dart';
 import 'package:servllama/core/providers/engine_runtime_provider.dart';
 import 'package:servllama/core/services/server_custom_args_parser.dart';
+import 'package:servllama/core/services/server_environment_parser.dart';
 import 'package:servllama/features/server/widgets/llama_cpp_backend_settings.dart';
 import 'package:servllama/features/server/widgets/mnn_backend_settings.dart';
 import 'package:servllama/shared/l10n/runtime_labels.dart';
@@ -79,6 +80,7 @@ class _ServerConfigViewState extends State<_ServerConfigView> {
       builder: (context, provider, _) {
         final l10n = context.l10n;
         final customArgsError = provider.customArgsError;
+        final customEnvironmentError = provider.customEnvironmentError;
         final activeEngine = context
             .select<EngineRuntimeProvider, InferenceEngine>(
               (runtime) => runtime.activeEngine,
@@ -426,6 +428,32 @@ class _ServerConfigViewState extends State<_ServerConfigView> {
                                     children: [
                                       OutlinedTextSetting(
                                         key: const Key(
+                                          'server_config_custom_environment',
+                                        ),
+                                        label:
+                                            l10n.serverConfigCustomEnvironment,
+                                        descriptionWidget: Text(
+                                          l10n.serverConfigCustomEnvironmentDescription,
+                                        ),
+                                        hintText: l10n
+                                            .serverConfigCustomEnvironmentHint,
+                                        value: provider.customEnvironment,
+                                        keyboardType: TextInputType.multiline,
+                                        minLines: 3,
+                                        maxLines: 6,
+                                        autocorrect: false,
+                                        errorText:
+                                            customEnvironmentError == null
+                                            ? null
+                                            : l10n.serverConfigCustomEnvironmentInvalidLine(
+                                                customEnvironmentError.line,
+                                              ),
+                                        onChanged:
+                                            provider.updateCustomEnvironment,
+                                      ),
+                                      const SizedBox(height: 16),
+                                      OutlinedTextSetting(
+                                        key: const Key(
                                           'server_config_custom_args',
                                         ),
                                         label: l10n.serverConfigCustomArgs,
@@ -618,6 +646,14 @@ class _ServerConfigViewState extends State<_ServerConfigView> {
         AppMessage.show(
           context,
           RuntimeLabels.serverCustomArgsError(context.l10n, error),
+          tone: AppMessageTone.error,
+        );
+      }
+    } on ServerEnvironmentException catch (error) {
+      if (mounted) {
+        AppMessage.show(
+          context,
+          context.l10n.serverConfigCustomEnvironmentInvalidLine(error.line),
           tone: AppMessageTone.error,
         );
       }

@@ -3,7 +3,7 @@
 本目录维护 ServLlama 对上游 `llama.cpp` 的补丁、JNI 桥接头文件和 Android 构建脚本：
 
 - `0002-servllama-jni-server.patch` 与 `jni/` 头文件为 `llama-server` 暴露 JNI 生命周期、设备探测和日志回调接口（目标版本 `v1.1.1`）。
-- Android 侧桥接库 `libservllama_llama_jni.so` 由 Gradle 独立编译；运行时机制见 [docs/engineering/llama-jni-backends.md](../../docs/engineering/llama-jni-backends.md)。
+- Android 侧桥接库 `libservllama_llama_jni.so` 由 Gradle 独立编译，在私有 Service 进程内运行；运行时机制见 [docs/engineering/llama-jni-backends.md](../../docs/engineering/llama-jni-backends.md)。
 - `0001-hexagon-skip-unsupported-devices.patch` 是早期 `v0.4.1` 的历史参考，当前 JNI 流程不再应用。
 
 ## CI 全量构建与导入（推荐）

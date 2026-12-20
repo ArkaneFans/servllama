@@ -8,7 +8,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.dart.DartExecutor
 import io.flutter.plugin.common.MethodChannel
 
-/** One business isolate per process; Activity recreation only reattaches plugins.
+/** The main process owns the business isolate; Activity recreation only reattaches plugins.
  * The foreground_task engine is notification-only and owns no model handles. */
 object AppHost {
     private var engine: FlutterEngine? = null

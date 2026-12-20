@@ -57,6 +57,8 @@ class RuntimeLabels {
         return l10n.runtimeErrorServerStartFailed;
       case EngineRuntimeErrorKind.invalidServerArguments:
         return l10n.runtimeErrorInvalidServerArguments;
+      case EngineRuntimeErrorKind.invalidServerEnvironment:
+        return l10n.runtimeErrorInvalidServerEnvironment;
       case EngineRuntimeErrorKind.serverStopFailed:
         return l10n.runtimeErrorServerStopFailed;
       case EngineRuntimeErrorKind.modelRequired:

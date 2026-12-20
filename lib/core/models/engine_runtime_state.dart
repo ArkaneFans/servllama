@@ -19,6 +19,7 @@ enum EngineRuntimeErrorKind {
   modelLoadFailed,
   serverStartFailed,
   invalidServerArguments,
+  invalidServerEnvironment,
   serverStopFailed,
   modelRequired,
   engineUnavailable,

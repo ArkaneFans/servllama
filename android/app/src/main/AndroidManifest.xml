@@ -61,6 +61,11 @@
             android:value="2" />
 
         <service
+            android:name=".LlamaRuntimeService"
+            android:process=":llama"
+            android:exported="false" />
+
+        <service
             android:name="com.pravera.flutter_foreground_task.service.ForegroundService"
             android:foregroundServiceType="specialUse|microphone|mediaPlayback|dataSync"
             android:exported="false"

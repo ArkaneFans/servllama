@@ -20,6 +20,36 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   group('ServerConfigProvider', () {
+    test(
+      'environment edits preserve drafts, validate lines and reset with server settings',
+      () async {
+        final storage = KvStorage();
+        final provider = ServerConfigProvider(kvStorage: storage);
+        addTearDown(provider.dispose);
+        const environment =
+            'GGML_HEXAGON_POWER_MODE=balanced\nPATH_HINT= /data/my libraries ';
+        await provider.updateCustomEnvironment(environment);
+        expect(provider.customEnvironment, environment);
+        expect(provider.customEnvironmentError, isNull);
+        expect(
+          await storage.getString(ServerPrefsKeys.customEnvironment),
+          environment,
+        );
+        await provider.updateCustomEnvironment('INVALID');
+        expect(provider.customEnvironmentError?.line, 1);
+        expect(
+          await storage.getString(ServerPrefsKeys.customEnvironment),
+          'INVALID',
+        );
+        await provider.resetToDefaults();
+        expect(provider.customEnvironment, isEmpty);
+        expect(provider.customEnvironmentError, isNull);
+        expect(
+          await storage.getString(ServerPrefsKeys.customEnvironment),
+          isEmpty,
+        );
+      },
+    );
     setUp(() {
       SharedPreferences.setMockInitialValues(<String, Object>{});
       AppL10nService.instance.setLocale(const Locale('en'));
