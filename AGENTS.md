@@ -43,7 +43,7 @@ android/        Android 宿主、Kotlin 桥接与原生打包配置
 assets/         内置模型目录、图标与开源许可
 docs/           工程文档与 README 配图
   engineering/  各核心模块的设计说明
-native/         原生构建定义与产物清单
+native/         离线语音原生构建定义
 patches/        llama.cpp 补丁与构建脚本
 test/           单元测试、Widget 测试与原生测试
 tool/           构建、打包、校验与辅助脚本

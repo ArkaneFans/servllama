@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rebuild the pinned host while retaining hash-pinned accelerator/DSP binaries.
+# Rebuild the host while retaining existing accelerator/DSP binaries.
 # A full accelerator rebuild requires the compatible Snapdragon toolchain.
 set -euo pipefail
 
@@ -13,11 +13,10 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 app="$(cd "${script_dir}/../.." && pwd)"
 
 python3 "${app}/tool/prepare_llama_jni.py" "${src}"
-python3 "${app}/tool/write_llama_native_manifest.py" --verify-accelerators "${dest}"
 ui_dir="${src}/ui/apps/chat"
 [[ -d "${ui_dir}" ]] || ui_dir="${src}/tools/ui"
 if [[ ! -f "${ui_dir}/dist/index.html" ]]; then
-    echo "Build the pinned server UI with tool/build_llama_ui.ps1 before rebuilding the JNI host." >&2
+    echo "Build the server UI with tool/build_llama_ui.py before rebuilding the JNI host." >&2
     exit 1
 fi
 
@@ -56,5 +55,4 @@ cp "${build}/bin/llama-server" "${dest}/libllama-server.so"
 "${strip}" --strip-unneeded "${dest}/libllama-server.so"
 chmod 755 "${dest}/libllama-server.so"
 
-python3 "${app}/tool/write_llama_native_manifest.py" "${dest}" \
-    --ndk "${ANDROID_NDK_ROOT}" --build-dir "${build}" --source "${src}"
+python3 "${app}/tool/write_llama_version.py" "${src}"

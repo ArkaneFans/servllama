@@ -38,20 +38,16 @@ jobs:
           fetch-depth: 1
           path: native-cache/llama.cpp
 
-      - name: Record the selected source revision
+      - name: Resolve build paths and bundle name
         id: source
         shell: bash
         run: |
           python3 - <<'PY'
-          import json, os, re, subprocess
+          import os, re, subprocess
           from pathlib import Path
           requested = os.environ["LLAMA_CPP_TAG"]
           commit = subprocess.check_output(
               ["git", "-C", "native-cache/llama.cpp", "rev-parse", "HEAD"], text=True).strip()
-          source = Path("native/llama/source.json")
-          pin = json.loads(source.read_text())
-          pin.update(commit=commit, ref=requested, version=f"{requested}+servllama-jni.1")
-          source.write_text(json.dumps(pin, indent=2) + "\n", encoding="utf-8")
           label = re.sub(r"[^A-Za-z0-9._-]+", "-", requested)
           ui = "ui/apps/chat" if Path("native-cache/llama.cpp/ui/apps/chat/package.json").is_file() else "tools/ui"
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
@@ -86,15 +82,13 @@ jobs:
         run: |
           set -euo pipefail
           docker pull --platform linux/amd64 "${SNAPDRAGON_IMAGE}"
-          image_digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "${SNAPDRAGON_IMAGE}")"
           jni_dir="${GITHUB_WORKSPACE}/dist/${BUNDLE_NAME}/android/app/src/main/jniLibs/${ANDROID_ABI}"
           mkdir -p "${jni_dir}"
           cp patches/llama.cpp/CMakeUserPresets.servllama.json native-cache/llama.cpp/CMakeUserPresets.json
           docker run --rm --platform linux/amd64 -u "$(id -u):$(id -g)" \
             -e HOME=/tmp \
             -e "DEST_JNI=/src/dist/${BUNDLE_NAME}/android/app/src/main/jniLibs/${ANDROID_ABI}" \
-            -e "SNAPDRAGON_IMAGE=${SNAPDRAGON_IMAGE}" \
-            -e "SNAPDRAGON_IMAGE_DIGEST=${image_digest}" \
+            -e "LLAMA_CPP_TAG=${LLAMA_CPP_TAG}" \
             -v "${GITHUB_WORKSPACE}:/src" \
             "${SNAPDRAGON_IMAGE}" \
             bash /src/patches/llama.cpp/build_snapdragon_android.sh /src/native-cache/llama.cpp
@@ -107,15 +101,35 @@ jobs:
         run: |
           set -euo pipefail
           bundle_root="${GITHUB_WORKSPACE}/dist/${BUNDLE_NAME}"
-          mkdir -p "${bundle_root}/assets/bin" "${bundle_root}/native/llama"
+          mkdir -p "${bundle_root}/assets/bin"
           cp assets/bin/llama_server_manifest.json "${bundle_root}/assets/bin/"
-          cp native/llama/source.json native/llama/android-arm64-v8a.json "${bundle_root}/native/llama/"
-          cp native/llama/accelerators.android-arm64-v8a.json "${bundle_root}/native/llama/"
           cp native-cache/llama.cpp/LICENSE "${bundle_root}/LLAMA_CPP_LICENSE"
-          (
-            cd "${bundle_root}"
-            find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
-          )
+          python3 - <<'PY'
+          from datetime import datetime, timezone
+          import json, os, subprocess
+          from pathlib import Path
+          workspace = Path(os.environ["GITHUB_WORKSPACE"])
+          bundle = workspace / "dist" / os.environ["BUNDLE_NAME"]
+          record = {
+              "version": json.loads((bundle / "assets/bin/llama_server_manifest.json").read_text())["version"],
+              "builtAt": datetime.now(timezone.utc).isoformat(),
+              "buildUrl": f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}",
+              "servllamaCommit": os.environ["GITHUB_SHA"],
+              "source": {
+                  "repository": "https://github.com/ggml-org/llama.cpp",
+                  "ref": os.environ["LLAMA_CPP_TAG"],
+                  "commit": subprocess.check_output(
+                      ["git", "-C", str(workspace / "native-cache/llama.cpp"), "rev-parse", "HEAD"], text=True).strip(),
+              },
+              "toolchainImage": os.environ["SNAPDRAGON_IMAGE"],
+              "abi": os.environ["ANDROID_ABI"],
+              "libraries": [
+                  {"name": library.name, "bytes": library.stat().st_size}
+                  for library in sorted((bundle / "android/app/src/main/jniLibs" / os.environ["ANDROID_ABI"]).glob("*.so"))
+              ],
+          }
+          (bundle / "build-manifest.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+          PY
           archive="${GITHUB_WORKSPACE}/dist/${BUNDLE_NAME}.tar.gz"
           tar -czf "${archive}" -C "${bundle_root}" .
           echo "archive=${archive}" >> "${GITHUB_OUTPUT}"
@@ -126,6 +140,7 @@ jobs:
             echo "- Source: ${{ steps.source.outputs.commit }}"
             echo "- Toolchain: ${SNAPDRAGON_IMAGE}"
             echo "- Archive: ${BUNDLE_NAME}.tar.gz"
+            echo "- Build record: build-manifest.json (archive only)"
             echo
             echo "Copy the archive directories over the matching ServLlama checkout."
             echo "The application JNI bridge is built separately by Android/Gradle."

@@ -1,7 +1,6 @@
 """Exercise JNI patch preparation with actual Git repositories."""
 
 import importlib.util
-import json
 from pathlib import Path
 import subprocess
 import tempfile
@@ -35,25 +34,15 @@ class PrepareLlamaJniTest(unittest.TestCase):
         self.server.write_bytes(self.original.encode())
         self.git("add", ".")
         self.git("commit", "-qm", "test source")
-        self.pin = {
-            "commit": self.git("rev-parse", "HEAD").strip(), "jniAbi": 2,
-            "patch": "patches/jni.patch", "supportDirectory": "patches/jni",
-        }
-        self.pin_path = self.root / "native/llama/source.json"
-        self.pin_path.parent.mkdir(parents=True)
-        self.write_pin()
-        support = self.root / self.pin["supportDirectory"]
+        support = self.root / "patches/llama.cpp/jni"
         support.mkdir(parents=True)
         (support / "servllama-jni.h").write_bytes(b"#pragma once\n")
         self.server.write_bytes(self.original.replace("return 0", "return 2").encode())
-        (self.root / self.pin["patch"]).write_bytes(self.git("diff").encode())
+        (self.root / "patches/llama.cpp/0002-servllama-jni-server.patch").write_bytes(self.git("diff").encode())
         self.git("restore", "tools/server/server.cpp")
 
     def git(self, *arguments):
         return subprocess.check_output(["git", "-C", str(self.source), *arguments], text=True)
-
-    def write_pin(self):
-        self.pin_path.write_text(json.dumps(self.pin), encoding="utf-8")
 
     def test_applies_patch_and_copies_support_headers(self):
         prepare_tool.prepare(self.source)
@@ -69,8 +58,6 @@ class PrepareLlamaJniTest(unittest.TestCase):
     def test_accepts_compatible_selected_commit_with_different_patch_offsets(self):
         self.server.write_bytes(("// another upstream revision\n" + self.original).encode())
         self.git("commit", "-qam", "compatible upstream revision")
-        self.pin["commit"] = self.git("rev-parse", "HEAD").strip()
-        self.write_pin()
         prepare_tool.prepare(self.source)
         self.assertTrue(self.server.read_text().startswith("// another upstream revision\n"))
         self.assertIn("return 2", self.server.read_text())
@@ -79,8 +66,6 @@ class PrepareLlamaJniTest(unittest.TestCase):
     def test_incompatible_selected_commit_fails_without_modifying_source(self):
         self.server.write_bytes(b"int different_entry() { return 42; }\n")
         self.git("commit", "-qam", "incompatible upstream revision")
-        self.pin["commit"] = self.git("rev-parse", "HEAD").strip()
-        self.write_pin()
         before = self.server.read_bytes()
         with self.assertRaises(subprocess.CalledProcessError):
             prepare_tool.prepare(self.source)

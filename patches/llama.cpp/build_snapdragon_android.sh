@@ -141,16 +141,4 @@ verify_jni() {
 
 verify_jni "${DEST_JNI}"
 
-python3 "${app}/tool/write_llama_native_manifest.py" "${DEST_JNI}" \
-  --accelerators-rebuilt --ndk "${ANDROID_NDK_ROOT}" \
-  --build-dir "${src}/build-snapdragon" --source "${src}"
-
-env_out="${TOOLCHAIN_ENV_OUT:-}"
-if [[ -n "${env_out}" ]]; then
-  mkdir -p "$(dirname "${env_out}")"
-  cat > "${env_out}" <<EOF
-ANDROID_NDK_ROOT=${ANDROID_NDK_ROOT}
-HEXAGON_SDK_ROOT=${HEXAGON_SDK_ROOT}
-HEXAGON_TOOLS_ROOT=${HEXAGON_TOOLS_ROOT}
-EOF
-fi
+python3 "${app}/tool/write_llama_version.py" "${src}"
