@@ -6,6 +6,20 @@ import 'package:servllama/core/services/server_launch_args_builder.dart';
 
 void main() {
   group('ServerLaunchArgsBuilder', () {
+    test('command previews include quoted literal environment assignments', () {
+      expect(
+        ServerLaunchArgsBuilder.formatCommand(
+          '/bin/llama-server',
+          ['--model', 'model.gguf'],
+          environment: {
+            'GGML_HEXAGON_POWER_MODE': 'balanced',
+            'PATH_HINT': '/data/my libraries',
+            'EMPTY': '',
+          },
+        ),
+        "GGML_HEXAGON_POWER_MODE=balanced PATH_HINT='/data/my libraries' EMPTY='' /bin/llama-server --model model.gguf",
+      );
+    });
     const builder = ServerLaunchArgsBuilder();
     const modelPath = '/app/models/qwen/model.gguf';
     const modelAlias = 'qwen';

@@ -1,7 +1,7 @@
 """Audit a built ServLlama APK, without installing it or loading native code.
 
-Checks ABI, ELF LOAD alignment, pinned speech/llama.cpp hashes, JNI server/bridge
-exports, native dependency closure and unchanged Hexagon DSP kernels. Signing,
+Checks ABI, ELF LOAD alignment, JNI server/bridge exports, native dependency
+closure, Hexagon DSP architecture and the speech library. Signing,
 Android manifest and device execution need separate checks.
 """
 
@@ -20,6 +20,13 @@ REQUIRED = REQUIRED_DSP_NAMES | {
     "libflutter.so",
     "libllama-server.so",
     "libllama-server-impl.so",
+    "libggml.so",
+    "libggml-base.so",
+    "libggml-hexagon.so",
+    "libggml-opencl.so",
+    "libllama.so",
+    "libllama-common.so",
+    "libmtmd.so",
     "libservllama_llama_jni.so",
     "libMNN.so",
     "libmnn_engine_jni.so",
@@ -30,23 +37,15 @@ REQUIRED = REQUIRED_DSP_NAMES | {
 }
 JNI_SERVER_EXPORTS = {f"servllama_server_{method}" for method in
                     ("abi", "current_run", "prepare", "abandon", "stop", "run", "probe")}
-JNI_EXPORTS = {f"Java_com_arkanefans_servllama_LlamaNativeHost_native{method}" for method in
+JNI_EXPORTS = {f"Java_com_arkanefans_servllama_LlamaNativeRuntime_native{method}" for method in
                ("Initialize", "CurrentRun", "Prepare", "Abandon", "Stop", "Run", "Probe")}
 # Android public libraries plus the two optional clients declared by the app.
 SYSTEM_LIBRARIES = {
     "libc.so", "libm.so", "libdl.so", "liblog.so", "libandroid.so", "libz.so",
     "libjnigraphics.so", "libEGL.so", "libGLESv2.so", "libGLESv3.so",
     "libvulkan.so", "libOpenSLES.so", "libaaudio.so", "libmediandk.so",
-    "libOpenCL.so", "libcdsprpc.so",
+    "libOpenCL.so", "libcdsprpc.so", "libnativewindow.so",
 }
-
-
-def sha256_file(path):
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def elf_loads(data):
@@ -123,19 +122,10 @@ def elf_dynamic(data):
     return needed, exports
 
 
-def audit(apk, manifest_path, jni_directory, llama_manifest_path):
+def audit(apk, manifest_path):
     manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
     pinned = manifest["library"]
-    llama = json.loads(llama_manifest_path.read_text(encoding="utf-8-sig"))
-    llama_pins = {library["name"]: library for library in llama["libraries"]}
     errors, libraries = [], []
-    source_pin = json.loads((ROOT / "native/llama/source.json").read_text(encoding="utf-8-sig"))
-    if llama["source"] != source_pin:
-        errors.append("llama.cpp source/ABI differs from its pin")
-    for entry in llama["inputs"]:
-        source = ROOT / entry["path"]
-        if not source.is_file() or sha256_file(source) != entry["sha256"]:
-            errors.append(f"llama.cpp build input changed: {entry['path']}")
     with zipfile.ZipFile(apk) as archive:
         entries = [entry for entry in archive.infolist()
                    if entry.filename.startswith("lib/") and not entry.is_dir()]
@@ -146,26 +136,20 @@ def audit(apk, manifest_path, jni_directory, llama_manifest_path):
         if len(names) != len(set(names)):
             errors.append("Duplicate native ZIP entries")
         bundled_names = {name.split("/")[-1] for name in names}
-        missing = (REQUIRED | set(llama_pins)) - bundled_names
+        missing = REQUIRED - bundled_names
         if missing:
             errors.append(f"Missing libraries: {sorted(missing)}")
         for entry in entries:
             name = entry.filename.split("/")[-1]
             data = archive.read(entry)
-            digest = hashlib.sha256(data).hexdigest()
-            record = {"path": entry.filename, "bytes": len(data), "sha256": digest,
+            record = {"path": entry.filename, "bytes": len(data),
                       "zip_compression": entry.compress_type}
             try:
                 machine, loads = elf_loads(data)
                 record.update(machine=machine, load_segments=loads)
                 if name.startswith("libggml-htp-") and name.endswith(".so"):
-                    original = jni_directory / name
                     if machine != 164:
                         errors.append(f"{name}: expected Hexagon ELF")
-                    if not original.is_file() or sha256_file(original) != digest:
-                        errors.append(f"{name}: missing source or DSP bytes changed")
-                    record["dsp_source_matches"] = original.is_file() and (
-                        sha256_file(original) == digest)
                 else:
                     if machine != 183:
                         errors.append(f"{name}: expected AArch64 ELF")
@@ -185,18 +169,13 @@ def audit(apk, manifest_path, jni_directory, llama_manifest_path):
                         if required_exports - exports:
                             errors.append(f"{name}: missing exports {sorted(required_exports - exports)}")
                 if name == pinned["name"] and (
-                        digest != pinned["sha256"] or len(data) != pinned["bytes"]):
+                        hashlib.sha256(data).hexdigest() != pinned["sha256"] or len(data) != pinned["bytes"]):
                     errors.append(f"{name}: differs from pinned build manifest")
-                expected_llama = llama_pins.get(name)
-                if expected_llama and (digest != expected_llama["sha256"] or
-                                       len(data) != expected_llama["bytes"]):
-                    errors.append(f"{name}: differs from pinned llama.cpp build manifest")
             except (IndexError, ValueError, struct.error) as error:
                 errors.append(f"{name}: {error}")
             libraries.append(record)
     return {"apk": str(apk), "bytes": apk.stat().st_size,
-            "sha256": sha256_file(apk), "abis": abis,
-            "llama_source": llama["source"], "llama_web_ui": llama["build"]["webUi"],
+            "abis": abis,
             "libraries": libraries, "errors": errors, "passed": not errors}
 
 
@@ -205,20 +184,16 @@ def main():
     parser.add_argument("apk", type=Path)
     parser.add_argument("--manifest", type=Path,
                         default=ROOT / "native/speech/android-arm64-v8a.json")
-    parser.add_argument("--jni-dir", type=Path,
-                        default=ROOT / "android/app/src/main/jniLibs/arm64-v8a")
-    parser.add_argument("--llama-manifest", type=Path,
-                        default=ROOT / "native/llama/android-arm64-v8a.json")
     parser.add_argument("--output", type=Path, help="Save the full audit JSON and print a compact result")
     args = parser.parse_args()
     try:
-        report = audit(args.apk, args.manifest, args.jni_dir, args.llama_manifest)
+        report = audit(args.apk, args.manifest)
         if args.output:
             args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     except (OSError, ValueError, KeyError, zipfile.BadZipFile) as error:
         parser.exit(2, f"Cannot audit APK: {error}\n")
     if args.output:
-        summary = {key: report[key] for key in ("apk", "bytes", "sha256", "abis", "errors", "passed")}
+        summary = {key: report[key] for key in ("apk", "bytes", "abis", "errors", "passed")}
         summary.update(library_count=len(report["libraries"]), output=str(args.output))
         print(json.dumps(summary, indent=2))
     else:

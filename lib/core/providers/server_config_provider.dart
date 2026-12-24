@@ -13,6 +13,7 @@ import 'package:servllama/core/services/engines/mnn_backend_service.dart';
 import 'package:servllama/core/services/llama_cpp_device_probe_service.dart';
 import 'package:servllama/core/services/native_library_dir_service.dart';
 import 'package:servllama/core/services/server_custom_args_parser.dart';
+import 'package:servllama/core/services/server_environment_parser.dart';
 import 'package:servllama/core/services/server_launch_args_builder.dart';
 import 'package:servllama/core/services/server_launch_settings_loader.dart';
 import 'package:servllama/core/storage/kv_storage.dart';
@@ -83,6 +84,16 @@ class ServerConfigProvider extends ChangeNotifier {
   KvCacheType get cacheTypeV => _settings.cacheTypeV;
   bool get useMmap => _settings.useMmap;
   String get customArgs => _settings.customArgs;
+  String get customEnvironment => _settings.customEnvironment;
+  ServerEnvironmentException? get customEnvironmentError {
+    try {
+      const ServerEnvironmentParser().parse(customEnvironment);
+      return null;
+    } on ServerEnvironmentException catch (error) {
+      return error;
+    }
+  }
+
   ServerCustomArgsException? get customArgsError {
     try {
       const ServerCustomArgsParser().parse(customArgs);
@@ -271,6 +282,9 @@ class ServerConfigProvider extends ChangeNotifier {
     return _apply(_settings.copyWith(useMmap: value));
   }
 
+  Future<void> updateCustomEnvironment(String value) =>
+      _apply(_settings.copyWith(customEnvironment: value));
+
   Future<void> updateCustomArgs(String value) {
     return _apply(_settings.copyWith(customArgs: value));
   }
@@ -287,6 +301,9 @@ class ServerConfigProvider extends ChangeNotifier {
         : selectedBackend;
     // Report incomplete drafts before looking up model/platform information.
     const ServerCustomArgsParser().parse(settings.customArgs);
+    final environment = const ServerEnvironmentParser().parse(
+      settings.customEnvironment,
+    );
     ModelDescriptor? model;
     if (modelId != null) {
       model = (await _modelRepository.listModels())
@@ -310,6 +327,7 @@ class ServerConfigProvider extends ChangeNotifier {
     return ServerLaunchArgsBuilder.formatCommand(
       '$nativeDir/libllama-server.so',
       arguments,
+      environment: environment,
     );
   }
 
@@ -359,7 +377,10 @@ class ServerConfigProvider extends ChangeNotifier {
     _llamaCppBackendError = null;
     notifyListeners();
     try {
-      _llamaCppProbe = await _llamaCppDeviceProbeService.probe(force: force);
+      _llamaCppProbe = await _llamaCppDeviceProbeService.probe(
+        force: force,
+        environment: const ServerEnvironmentParser().parse(customEnvironment),
+      );
       _llamaCppBackendError = _llamaCppProbe.error;
     } catch (error) {
       _llamaCppProbe = LlamaCppDeviceProbeResult.cpuOnly;
@@ -539,6 +560,7 @@ class ServerConfigProvider extends ChangeNotifier {
         a.cacheTypeV == b.cacheTypeV &&
         a.useMmap == b.useMmap &&
         a.customArgs == b.customArgs &&
+        a.customEnvironment == b.customEnvironment &&
         a.logEnabled == b.logEnabled &&
         a.logLevel == b.logLevel &&
         a.llamaCppBackend == b.llamaCppBackend &&

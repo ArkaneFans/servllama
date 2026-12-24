@@ -144,7 +144,7 @@ void initialize(const std::string & directory) {
         loaded.handle = handle;
         api = loaded;
         api_ready.store(true, std::memory_order_release);
-        // Keep code/registries loaded for the app lifetime. Each run releases
+        // Keep code/registries loaded for the worker process lifetime. Each run releases
         // model and HTTP resources before returning; unloading code is unsafe.
     } catch (...) {
         dlclose(handle);
@@ -155,7 +155,7 @@ void initialize(const std::string & directory) {
 } // namespace
 
 extern "C" JNIEXPORT jint JNICALL
-Java_com_arkanefans_servllama_LlamaNativeHost_nativeInitialize(JNIEnv * env, jobject, jstring directory) {
+Java_com_arkanefans_servllama_LlamaNativeRuntime_nativeInitialize(JNIEnv * env, jobject, jstring directory) {
     try {
         initialize(utf8(env, directory));
         return SERVLLAMA_JNI_ABI;
@@ -166,7 +166,7 @@ Java_com_arkanefans_servllama_LlamaNativeHost_nativeInitialize(JNIEnv * env, job
 }
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_com_arkanefans_servllama_LlamaNativeHost_nativeCurrentRun(JNIEnv * env, jobject) {
+Java_com_arkanefans_servllama_LlamaNativeRuntime_nativeCurrentRun(JNIEnv * env, jobject) {
     try {
         return api_ready.load(std::memory_order_acquire) ? static_cast<jlong>(api.current_run()) : 0;
     } catch (...) {
@@ -176,7 +176,7 @@ Java_com_arkanefans_servllama_LlamaNativeHost_nativeCurrentRun(JNIEnv * env, job
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_arkanefans_servllama_LlamaNativeHost_nativePrepare(JNIEnv * env, jobject, jlong id) {
+Java_com_arkanefans_servllama_LlamaNativeRuntime_nativePrepare(JNIEnv * env, jobject, jlong id) {
     try {
         return id > 0 && api_ready.load(std::memory_order_acquire) && api.prepare(static_cast<uint64_t>(id)) != 0;
     } catch (...) {
@@ -186,7 +186,7 @@ Java_com_arkanefans_servllama_LlamaNativeHost_nativePrepare(JNIEnv * env, jobjec
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_arkanefans_servllama_LlamaNativeHost_nativeAbandon(JNIEnv * env, jobject, jlong id) {
+Java_com_arkanefans_servllama_LlamaNativeRuntime_nativeAbandon(JNIEnv * env, jobject, jlong id) {
     try {
         return id > 0 && api_ready.load(std::memory_order_acquire) && api.abandon(static_cast<uint64_t>(id)) != 0;
     } catch (...) {
@@ -196,7 +196,7 @@ Java_com_arkanefans_servllama_LlamaNativeHost_nativeAbandon(JNIEnv * env, jobjec
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_arkanefans_servllama_LlamaNativeHost_nativeStop(JNIEnv * env, jobject, jlong id) {
+Java_com_arkanefans_servllama_LlamaNativeRuntime_nativeStop(JNIEnv * env, jobject, jlong id) {
     try {
         return id > 0 && api_ready.load(std::memory_order_acquire) && api.stop(static_cast<uint64_t>(id)) != 0;
     } catch (...) {
@@ -206,7 +206,7 @@ Java_com_arkanefans_servllama_LlamaNativeHost_nativeStop(JNIEnv * env, jobject, 
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_com_arkanefans_servllama_LlamaNativeHost_nativeRun(JNIEnv * env, jobject host, jlong id, jobjectArray arguments, jstring directory) {
+Java_com_arkanefans_servllama_LlamaNativeRuntime_nativeRun(JNIEnv * env, jobject host, jlong id, jobjectArray arguments, jstring directory) {
     try {
         if (!api_ready.load(std::memory_order_acquire) || arguments == nullptr) throw std::invalid_argument("Native runtime is unprepared");
         const jsize count = env->GetArrayLength(arguments);
@@ -235,7 +235,7 @@ Java_com_arkanefans_servllama_LlamaNativeHost_nativeRun(JNIEnv * env, jobject ho
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_arkanefans_servllama_LlamaNativeHost_nativeProbe(JNIEnv * env, jobject, jstring directory) {
+Java_com_arkanefans_servllama_LlamaNativeRuntime_nativeProbe(JNIEnv * env, jobject, jstring directory) {
     try {
         const std::string path = utf8(env, directory);
         char output[8192] = {};

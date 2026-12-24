@@ -91,6 +91,8 @@ class ServerLaunchSettingsLoader {
       ),
       useMmap: await _kvStorage.getBool(ServerPrefsKeys.useMmap) ?? true,
       customArgs: await _kvStorage.getString(ServerPrefsKeys.customArgs) ?? '',
+      customEnvironment:
+          await _kvStorage.getString(ServerPrefsKeys.customEnvironment) ?? '',
       logEnabled: await _kvStorage.getBool(ServerPrefsKeys.logEnabled) ?? true,
       logLevel: _readLogLevel(
         await _kvStorage.getString(ServerPrefsKeys.logLevel),
@@ -160,6 +162,10 @@ class ServerLaunchSettingsLoader {
     );
     await _kvStorage.setBool(ServerPrefsKeys.useMmap, settings.useMmap);
     await _kvStorage.setString(ServerPrefsKeys.customArgs, settings.customArgs);
+    await _kvStorage.setString(
+      ServerPrefsKeys.customEnvironment,
+      settings.customEnvironment,
+    );
     await _kvStorage.setBool(ServerPrefsKeys.logEnabled, settings.logEnabled);
     await _kvStorage.setString(
       ServerPrefsKeys.logLevel,

@@ -11,11 +11,12 @@ import 'package:servllama/core/services/llama_cpp_device_probe_service.dart';
 import 'package:servllama/core/services/llama_server_control_client.dart';
 import 'package:servllama/core/services/llama_server_service.dart';
 import 'package:servllama/core/services/server_custom_args_parser.dart';
+import 'package:servllama/core/services/server_environment_parser.dart';
 import 'package:servllama/core/services/server_launch_args_builder.dart';
 import 'package:servllama/core/services/server_launch_settings_loader.dart';
 
 /// Owns one model-specific llama-server HTTP runtime: CPU in a subprocess,
-/// OpenCL/Hexagon in the app's JNI worker. Model switches use the same stop/start
+/// OpenCL/Hexagon in a disposable JNI process. Model switches use the same stop/start
 /// flow; Android builds do not use llama.cpp's subprocess router.
 class LlamaCppEngineAdapter implements InferenceEngineAdapter {
   LlamaCppEngineAdapter({
@@ -71,13 +72,27 @@ class LlamaCppEngineAdapter implements InferenceEngineAdapter {
       _throwIfCancelled();
       settings ??= await _settingsLoader.load();
       _throwIfCancelled();
+      final Map<String, String> environment;
+      try {
+        environment = const ServerEnvironmentParser().parse(
+          settings.customEnvironment,
+        );
+      } on ServerEnvironmentException catch (error) {
+        throw EngineAdapterException(
+          EngineRuntimeErrorKind.invalidServerEnvironment,
+          detail: '${error.line}',
+        );
+      }
       final selectedBackend = ServerLaunchSettings.llamaCppBackendFromStorage(
         settings.llamaCppBackend.name,
       );
       // CPU must not depend on loading JNI or vendor clients, even for probing.
       final probe = selectedBackend == LlamaCppBackend.cpu
           ? LlamaCppDeviceProbeResult.cpuOnly
-          : await _deviceProbeService.probe(force: true);
+          : await _deviceProbeService.probe(
+              force: true,
+              environment: environment,
+            );
       _throwIfCancelled();
       final offloadBackend = probe.resolve(selectedBackend);
 
@@ -101,6 +116,7 @@ class LlamaCppEngineAdapter implements InferenceEngineAdapter {
       final started = await _serverService.startServer(
         args: launchArgs,
         backend: offloadBackend,
+        environment: environment,
       );
       _throwIfCancelled();
       if (!started) {

@@ -5,6 +5,22 @@ import 'package:servllama/core/services/llama_cpp_device_probe_service.dart';
 
 void main() {
   test(
+    'different environment overrides invalidate cached device metadata',
+    () async {
+      var calls = 0;
+      final service = LlamaCppDeviceProbeService(
+        runner: () async {
+          calls++;
+          return 'Available devices:\n  HTP0: Hexagon\n';
+        },
+      );
+      final first = await service.probe(environment: {'MODE': 'one'});
+      expect(await service.probe(environment: {'MODE': 'one'}), same(first));
+      await service.probe(environment: {'MODE': 'two'});
+      expect(calls, 2);
+    },
+  );
+  test(
     'queries JNI registry, logs safe diagnostics and caches the result',
     () async {
       final logger = AppLogger();

@@ -560,11 +560,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get serverConfigUseMmapSubtitle => '提高模型的加载性能';
 
   @override
+  String get serverConfigCustomEnvironment => '自定义环境变量';
+
+  @override
+  String get serverConfigCustomEnvironmentDescription =>
+      '每行填写 NAME=VALUE，值按原文传递，无需加引号。';
+
+  @override
+  String get serverConfigCustomEnvironmentHint =>
+      'GGML_HEXAGON_POWER_MODE=balanced\nGGML_HEXAGON_VERBOSE=1';
+
+  @override
+  String serverConfigCustomEnvironmentInvalidLine(int line) {
+    return '第 $line 行环境变量无效，请使用 NAME=VALUE 格式，变量名只能包含字母、数字和下划线，且不能以数字开头。';
+  }
+
+  @override
+  String get runtimeErrorInvalidServerEnvironment => '自定义环境变量无效，请在服务器配置中检查输入。';
+
+  @override
   String get serverConfigCustomArgs => '自定义启动参数';
 
   @override
   String get serverConfigCustomArgsDescription =>
-      '可以追加或覆盖页面自动生成的配置参数（模型和网络相关的除外），使用空格或换行分隔，含空格的值请加引号。注意，错误的参数可能导致服务异常，具体参数详见：';
+      '可以追加或覆盖页面自动生成的配置参数（模型和网络相关的除外），使用空格或换行分隔，含空格的值请加引号。注意，错误的参数可能导致服务异常。\n具体环境变量和启动参数详见：';
 
   @override
   String get serverConfigCustomArgsDocs => 'llama.cpp 服务器参数文档';

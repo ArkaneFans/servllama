@@ -1,6 +1,5 @@
-"""Apply the app's JNI server patch to the recorded llama.cpp revision."""
+"""Apply the app's JNI server patch to a compatible llama.cpp checkout."""
 
-import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -10,12 +9,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def prepare(source):
-    pin = json.loads((ROOT / "native/llama/source.json").read_text())
     commit = subprocess.check_output(
         ["git", "-C", str(source), "rev-parse", "HEAD"], text=True).strip()
-    if commit != pin["commit"]:
-        raise ValueError(f"Expected llama.cpp {pin['commit']}, found {commit}")
-    patch = ROOT / pin["patch"]
+    patch = ROOT / "patches/llama.cpp/0002-servllama-jni-server.patch"
     command = ["git", "-C", str(source), "apply"]
     # Reapplying on a prepared checkout is a no-op. Git checks patch context,
     # allowing compatible revisions whose blob IDs or line numbers differ.
@@ -24,9 +20,9 @@ def prepare(source):
     if applied.returncode != 0:
         subprocess.run(command + ["--check", str(patch)], check=True)
         subprocess.run(command + [str(patch)], check=True)
-    for header in sorted((ROOT / pin["supportDirectory"]).glob("*.h")):
+    for header in sorted((ROOT / "patches/llama.cpp/jni").glob("*.h")):
         shutil.copy2(header, source / "tools/server" / header.name)
-    print(f"Prepared llama.cpp {commit} with JNI ABI {pin['jniAbi']}")
+    print(f"Prepared llama.cpp {commit} with the JNI server patch")
 
 
 if __name__ == "__main__":

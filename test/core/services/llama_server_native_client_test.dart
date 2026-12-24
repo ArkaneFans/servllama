@@ -58,6 +58,24 @@ void main() {
         args: ['--model', '/private/model.gguf', '--api-key', 'secret-key'],
       );
 
+  test('forwards environment overrides to both probe and start', () async {
+    const environment = {'GGML_HEXAGON_POWER_MODE': 'balanced', 'EMPTY': ''};
+    handler = (call) async => call.method == 'probe'
+        ? 'Available devices:\n  HTP0: Hexagon\n'
+        : {'accepted': true, 'hasResources': true, 'runId': 1};
+    expect(await client.probe(environment: environment), contains('HTP0'));
+    expect((calls.last.arguments as Map)['environment'], environment);
+    expect(
+      await client.start(
+        backend: LlamaCppBackend.hexagon,
+        args: ['--model', 'model.gguf'],
+        environment: environment,
+      ),
+      isTrue,
+    );
+    expect((calls.last.arguments as Map)['environment'], environment);
+  });
+
   test(
     'forwards OpenCL through JNI and confirms stop before releasing ownership',
     () async {

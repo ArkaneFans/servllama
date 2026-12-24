@@ -1160,6 +1160,36 @@ abstract class AppLocalizations {
   /// **'Improves model loading performance'**
   String get serverConfigUseMmapSubtitle;
 
+  /// No description provided for @serverConfigCustomEnvironment.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom environment variables'**
+  String get serverConfigCustomEnvironment;
+
+  /// No description provided for @serverConfigCustomEnvironmentDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter one NAME=VALUE per line. Values are passed literally without quotes.'**
+  String get serverConfigCustomEnvironmentDescription;
+
+  /// No description provided for @serverConfigCustomEnvironmentHint.
+  ///
+  /// In en, this message translates to:
+  /// **'GGML_HEXAGON_POWER_MODE=balanced\nGGML_HEXAGON_VERBOSE=1'**
+  String get serverConfigCustomEnvironmentHint;
+
+  /// No description provided for @serverConfigCustomEnvironmentInvalidLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid environment variable on line {line}. Use NAME=VALUE; names must contain letters, digits or underscores and cannot begin with a digit.'**
+  String serverConfigCustomEnvironmentInvalidLine(int line);
+
+  /// No description provided for @runtimeErrorInvalidServerEnvironment.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid custom environment variables. Check the server configuration.'**
+  String get runtimeErrorInvalidServerEnvironment;
+
   /// No description provided for @serverConfigCustomArgs.
   ///
   /// In en, this message translates to:
@@ -1169,7 +1199,7 @@ abstract class AppLocalizations {
   /// No description provided for @serverConfigCustomArgsDescription.
   ///
   /// In en, this message translates to:
-  /// **'Append or override arguments generated from page settings, except model and network options. Separate arguments with spaces or newlines and quote values containing spaces. Incorrect arguments may cause server problems. For details, see:'**
+  /// **'Append or override arguments generated from page settings, except model and network options. Separate arguments with spaces or newlines and quote values containing spaces. Incorrect arguments may cause server problems.\nFor environment variables and startup arguments, see:'**
   String get serverConfigCustomArgsDescription;
 
   /// No description provided for @serverConfigCustomArgsDocs.

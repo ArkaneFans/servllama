@@ -13,6 +13,12 @@
 - 可选类型：`f32`、`f16`、`bf16`、`q8_0`、`q4_0`、`q4_1`、`iq4_nl`、`q5_0`、`q5_1`。具体支持情况由模型和后端决定。
 - 量化 V 需要开启 Flash Attention（自动或启用），界面给出提示但不强行改写用户选项，最终兼容性交由 llama.cpp 校验。
 
+## 自定义环境变量
+
+- 配置入口位于自定义启动参数上方，每行 `NAME=VALUE`，空行和以 `#` 开头的注释行忽略；重复变量以后者覆盖。值按原文传递，支持空值，不做 Shell 展开或去引号。草稿通过 `KvStorage` 保存，清空或重置后取消覆盖。
+- CPU 通过 `Process.start` 的环境映射传入；JNI 在新的独立 Service 进程内先设置环境，再探测和启动后端。修改在下次启动生效，例如 `GGML_HEXAGON_POWER_MODE=balanced`。
+- 命令预览包含自定义环境变量；启动日志只记录变量数量，实际功耗模式由 Hexagon 原生日志报告。
+
 ## 自定义启动参数
 
 - 配置页提供多行 `customArgs` 输入框（原样保存草稿，清空或重置时清除），并附带上游 [llama-server 参数文档](https://github.com/ggml-org/llama.cpp/tree/master/tools/server) 链接。

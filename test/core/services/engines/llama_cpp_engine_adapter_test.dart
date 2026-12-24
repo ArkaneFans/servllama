@@ -16,6 +16,71 @@ import 'package:servllama/core/services/server_launch_settings_loader.dart';
 void main() {
   group('LlamaCppEngineAdapter', () {
     test(
+      'one environment snapshot reaches probing and native or CPU startup',
+      () async {
+        for (final backend in [LlamaCppBackend.cpu, LlamaCppBackend.hexagon]) {
+          final process = _FakeProcessService();
+          final probe = _FakeProbe(
+            const LlamaCppDeviceProbeResult(hexagonDeviceName: 'HTP0'),
+          );
+          final adapter = _adapter(
+            process: process,
+            control: _FakeControlClient(),
+            probe: probe,
+          );
+          await adapter.start(
+            modelId: 'alpha',
+            settings: ServerLaunchSettings(
+              llamaCppBackend: backend,
+              customEnvironment: 'GGML_HEXAGON_POWER_MODE=balanced',
+            ),
+            onPhase: (_) {},
+          );
+          expect(process.startEnvironments.single, {
+            'GGML_HEXAGON_POWER_MODE': 'balanced',
+          });
+        if (backend == LlamaCppBackend.hexagon) {
+            expect(probe.environments.single, process.startEnvironments.single);
+        } else {
+            expect(probe.environments, isEmpty);
+        }
+        }
+      },
+    );
+    test(
+      'invalid environment is rejected before native probing or startup',
+      () async {
+        final process = _FakeProcessService();
+        final probe = _FakeProbe(
+          const LlamaCppDeviceProbeResult(hexagonDeviceName: 'HTP0'),
+        );
+        final adapter = _adapter(
+          process: process,
+          control: _FakeControlClient(),
+          probe: probe,
+        );
+        await expectLater(
+          adapter.start(
+            modelId: 'alpha',
+            settings: const ServerLaunchSettings(
+              llamaCppBackend: LlamaCppBackend.hexagon,
+              customEnvironment: 'INVALID',
+            ),
+            onPhase: (_) {},
+          ),
+          throwsA(
+            isA<EngineAdapterException>().having(
+              (e) => e.kind,
+              'kind',
+              EngineRuntimeErrorKind.invalidServerEnvironment,
+            ),
+          ),
+        );
+        expect(probe.calls, 0);
+        expect(process.startBackends, isEmpty);
+      },
+    );
+    test(
       'CPU starts without JNI probing or vendor library availability',
       () async {
         final process = _FakeProcessService();
@@ -346,6 +411,7 @@ class _FakeProcessService implements LlamaServerProcessService {
   final StreamController<bool> _running = StreamController<bool>.broadcast();
   final List<List<String>> startArguments = <List<String>>[];
   final List<LlamaCppBackend> startBackends = [];
+  final List<Map<String, String>> startEnvironments = [];
   bool stopSucceeds = true;
   bool _isRunning = false;
   int stopCount = 0;
@@ -363,8 +429,10 @@ class _FakeProcessService implements LlamaServerProcessService {
   Future<bool> startServer({
     List<String>? args,
     LlamaCppBackend backend = LlamaCppBackend.cpu,
+    Map<String, String> environment = const {},
   }) async {
     startBackends.add(backend);
+    startEnvironments.add(Map.of(environment));
     startArguments.add(List<String>.of(args ?? const <String>[]));
     _isRunning = true;
     _running.add(true);
@@ -385,9 +453,14 @@ class _FakeProbe extends LlamaCppDeviceProbeService {
   _FakeProbe(this.result);
   final LlamaCppDeviceProbeResult result;
   int calls = 0;
+  final List<Map<String, String>> environments = [];
   @override
-  Future<LlamaCppDeviceProbeResult> probe({bool force = false}) async {
+  Future<LlamaCppDeviceProbeResult> probe({
+    bool force = false,
+    Map<String, String> environment = const {},
+  }) async {
     calls++;
+    environments.add(Map.of(environment));
     return result;
   }
 }
