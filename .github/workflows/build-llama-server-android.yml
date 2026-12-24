@@ -6,7 +6,7 @@ on:
       llama_cpp_tag:
         description: llama.cpp tag, branch or commit to build.
         required: true
-        default: v1.1.1
+        default: v1.2.0
         type: string
 
 permissions:

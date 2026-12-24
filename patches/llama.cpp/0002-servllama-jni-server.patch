@@ -1,5 +1,5 @@
 diff --git a/common/arg.cpp b/common/arg.cpp
-index 7b9db4263b73dc455332ac2ba998d6eeec630aab..ee3f9fb9e6c55035ae4e2f9319250af0c773ff42 100644
+index 84c413878fa306855e5e4dcc774c18443322bb5d..64185e81c0bd1ec6ea55b0dee0116f93d6ebd105 100644
 --- a/common/arg.cpp
 +++ b/common/arg.cpp
 @@ -31,6 +31,9 @@
@@ -157,7 +157,7 @@ index 93ea58e76158add30c7050032d641261317af800..d73a15fda47b2561035bdbfa055a099a
  bool common_log_get_colors    (struct common_log * log);                    // whether colors are enabled
  void common_log_set_prefix    (struct common_log * log, bool prefix);       // whether to output prefix to each log
 diff --git a/tools/server/server-queue.cpp b/tools/server/server-queue.cpp
-index d5975c815754432b59ed505e189ac8dc1cf06949..9a8e8dc2f39040aba749c7bc176564c7d655d439 100644
+index 108134bcd04a35ecd61d2e9aaf5af50dc6f3413e..00db6724434d0617fdcd322872508d172022f577 100644
 --- a/tools/server/server-queue.cpp
 +++ b/tools/server/server-queue.cpp
 @@ -1,5 +1,6 @@
@@ -167,30 +167,7 @@ index d5975c815754432b59ed505e189ac8dc1cf06949..9a8e8dc2f39040aba749c7bc176564c7
  
  #include "log.h"
  
-@@ -136,6 +137,7 @@ void server_queue::release_inflight() {
- 
- void server_queue::terminate() {
-     std::unique_lock<std::mutex> lock(mutex_tasks);
-+    terminate_requested = true;
-     running = false;
-     condition_tasks.notify_all();
- }
-@@ -281,8 +283,12 @@ void server_queue::yield_to_queue(std::function<void()> && work) {
- }
- 
- void server_queue::start_loop(int64_t idle_sleep_ms) {
--    running = true;
--    time_last_task = ggml_time_ms();
-+    {
-+        std::unique_lock<std::mutex> lock(mutex_tasks);
-+        // A JNI stop during loading must survive the loop's initialization.
-+        running = !terminate_requested;
-+        time_last_task = ggml_time_ms();
-+    }
- 
-     // spawn the worker thread used by yield_to_queue()
-     GGML_ASSERT(!worker.thread.joinable() && "start_loop() is already running");
-@@ -290,6 +296,8 @@ void server_queue::start_loop(int64_t idle_sleep_ms) {
+@@ -289,6 +290,8 @@ void server_queue::start_loop(int64_t idle_sleep_ms) {
      worker.busy     = false;
      worker.yielding = false;
      worker.thread = std::thread([this]() { worker_loop(); });
@@ -199,7 +176,7 @@ index d5975c815754432b59ed505e189ac8dc1cf06949..9a8e8dc2f39040aba749c7bc176564c7
  
      constexpr auto max_wait_time = std::chrono::seconds(1);
      auto should_sleep = [&]() -> bool {
-@@ -367,7 +375,6 @@ void server_queue::start_loop(int64_t idle_sleep_ms) {
+@@ -366,7 +369,6 @@ void server_queue::start_loop(int64_t idle_sleep_ms) {
          }
      }
  
@@ -207,23 +184,11 @@ index d5975c815754432b59ed505e189ac8dc1cf06949..9a8e8dc2f39040aba749c7bc176564c7
  }
  
  void server_queue::cleanup_pending_task(int id_target) {
-diff --git a/tools/server/server-queue.h b/tools/server/server-queue.h
-index c788b804563c713fa478ce7106193fc7d92931c6..bb146ce358c3e1b06337d60c8f1ec4521555049a 100644
---- a/tools/server/server-queue.h
-+++ b/tools/server/server-queue.h
-@@ -16,6 +16,7 @@ struct server_queue {
- private:
-     int id = 0;
-     bool running  = false;
-+    bool terminate_requested = false;
-     bool sleeping = false;
-     bool req_stop_sleeping = false;
-     int64_t time_last_task = 0;
 diff --git a/tools/server/server.cpp b/tools/server/server.cpp
-index de5bea8b47bb42af0f3a8887c84b7c7e7d332ed7..482ab6cedd986d3a9dbef8f01b9f9e76d60deaed 100644
+index 73762ddcb0cfa48f276feb254a0433007529f438..726597c19f4046dab333f7a3984ea3b0baeaab29 100644
 --- a/tools/server/server.cpp
 +++ b/tools/server/server.cpp
-@@ -5,6 +5,9 @@
+@@ -6,6 +6,9 @@
  #include "server-cors-proxy.h"
  #include "server-stream.h"
  #include "server-tools.h"
@@ -233,7 +198,7 @@ index de5bea8b47bb42af0f3a8887c84b7c7e7d332ed7..482ab6cedd986d3a9dbef8f01b9f9e76
  
  #include "arg.h"
  #include "build-info.h"
-@@ -16,6 +19,8 @@
+@@ -17,6 +20,8 @@
  #include <algorithm>
  #include <atomic>
  #include <clocale>
@@ -242,22 +207,22 @@ index de5bea8b47bb42af0f3a8887c84b7c7e7d332ed7..482ab6cedd986d3a9dbef8f01b9f9e76
  #include <exception>
  #include <mutex>
  #include <signal.h>
-@@ -24,10 +29,14 @@
- 
+@@ -26,9 +31,14 @@
  #if defined(_WIN32)
  #include <windows.h>
-+#else
-+#include <dlfcn.h>
  #endif
++#if !defined(_WIN32)
++#include <dlfcn.h>
++#endif
  
  static std::function<void(int)> shutdown_handler;
  static std::atomic_flag is_terminating = ATOMIC_FLAG_INIT;
 +static servllama::jni_control jni_control;
 +static std::mutex jni_runtime_mutex;
  
- static inline void signal_handler(int signal) {
-     if (is_terminating.test_and_set()) {
-@@ -44,6 +53,21 @@ static inline void signal_handler(int signal) {
+ #if !defined (_WIN32)
+ // shutdown_handler locks mutexes, so it cannot run inside a signal handler
+@@ -56,6 +66,21 @@ static void signal_handler(int signal) {
  struct server_run_opts {
      bool install_signal_handlers = true; // off when embedded in llama-cli, which handles them itself
      bool resolve_model           = true; // download / resolve -hf and docker models; off when the caller did it already
@@ -279,7 +244,10 @@ index de5bea8b47bb42af0f3a8887c84b7c7e7d332ed7..482ab6cedd986d3a9dbef8f01b9f9e76
  };
  
  // satisfies -Wmissing-declarations (used by llama command)
-@@ -666,6 +690,8 @@ static int server_run_instance(common_params & params, server_role & role, commo
+@@ -770,10 +795,12 @@ static int server_run_instance(common_params & params, server_role & role, commo
+     // struct that contains llama context and inference
+     server_context ctx_server;
+     server_routes  routes(params, ctx_server);
      server_tools   tools;
  
      server_http_context ctx_http;
@@ -288,7 +256,8 @@ index de5bea8b47bb42af0f3a8887c84b7c7e7d332ed7..482ab6cedd986d3a9dbef8f01b9f9e76
      if (!ctx_http.init(params)) {
          SRV_ERR("%s", "failed to initialize HTTP server\n");
          return 1;
-@@ -687,7 +713,11 @@ static int server_run_instance(common_params & params, server_role & role, commo
+     }
+@@ -794,7 +821,11 @@ static int server_run_instance(common_params & params, server_role & role, commo
      }
  
      // setup clean up function, to be called before exit
@@ -297,11 +266,11 @@ index de5bea8b47bb42af0f3a8887c84b7c7e7d332ed7..482ab6cedd986d3a9dbef8f01b9f9e76
 +    auto clean_up = [&]() {
 +        if (cleaned) return;
 +        cleaned = true;
-+        shutdown.clear();
++        if (opts.jni_run_id != 0) shutdown.clear();
          SRV_INF("%s: cleaning up before exit...\n", __func__);
          // stop the session GC first, it finalizes live sessions and wakes pending readers
          server_stream_session_manager_stop();
-@@ -695,8 +725,9 @@ static int server_run_instance(common_params & params, server_role & role, commo
+@@ -802,16 +833,18 @@ static int server_run_instance(common_params & params, server_role & role, commo
          ctx_http.stop();
          ctx_server.terminate();
          mcp_mgr.shutdown();
@@ -310,27 +279,21 @@ index de5bea8b47bb42af0f3a8887c84b7c7e7d332ed7..482ab6cedd986d3a9dbef8f01b9f9e76
      };
 +    servllama::scope_exit cleanup_scope(clean_up);
  
-     // start the HTTP server before downloading and loading the model to be able to serve /health and /models/sse requests
-     if (!ctx_http.start()) {
-@@ -777,12 +808,14 @@ static int server_run_instance(common_params & params, server_role & role, commo
-         notify_status(SERVER_MODEL_STATUS_LOADED, data);
-     }
- 
+     // set before the model loads: a stop request during loading makes start_loop() return at once
 -    shutdown_handler = [&](int) {
 +    shutdown.set([&](int) {
          sse_stopping.store(true);
 -        mcp_mgr.shutdown();
-+        // JNI stop only wakes inference. Joining and MCP cleanup belong to
-+        // the server worker, keeping the stop callback short and repeatable.
++        // Joining and MCP cleanup stay on the server worker for JNI runs.
 +        if (opts.jni_run_id == 0) mcp_mgr.shutdown();
          // this will unblock start_loop()
          ctx_server.terminate();
 -    };
 +    });
  
-     if (opts.install_signal_handlers) {
-         server_install_signal_handlers();
-@@ -880,6 +913,10 @@ int llama_server(int argc, char ** argv) {
+     // start the HTTP server before downloading and loading the model to be able to serve /health and /models/sse requests
+     if (!ctx_http.start()) {
+@@ -1002,6 +1035,10 @@ int llama_server(int argc, char ** argv) {
  
      common_init();
  
@@ -341,7 +304,7 @@ index de5bea8b47bb42af0f3a8887c84b7c7e7d332ed7..482ab6cedd986d3a9dbef8f01b9f9e76
      // start the stream session manager GC right after common init, before any HTTP route can
      // touch it. lifecycle is symmetric, stop_gc() runs in clean_up() before backend free
      server_stream_session_manager_start();
-@@ -907,3 +944,186 @@ int llama_server(common_params & params, int argc, char ** argv) {
+@@ -1029,3 +1066,186 @@ int llama_server(common_params & params, int argc, char ** argv) {
      server_role role;
      return server_run(params, argc, argv, role, opts);
  }
