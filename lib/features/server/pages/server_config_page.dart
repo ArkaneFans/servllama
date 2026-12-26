@@ -457,35 +457,8 @@ class _ServerConfigViewState extends State<_ServerConfigView> {
                                           'server_config_custom_args',
                                         ),
                                         label: l10n.serverConfigCustomArgs,
-                                        descriptionWidget: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              l10n.serverConfigCustomArgsDescription,
-                                            ),
-                                            TextButton.icon(
-                                              key: const Key(
-                                                'server_config_custom_args_docs',
-                                              ),
-                                              style: TextButton.styleFrom(
-                                                padding: EdgeInsets.zero,
-                                                alignment: Alignment.centerLeft,
-                                                textStyle: Theme.of(
-                                                  context,
-                                                ).textTheme.bodySmall,
-                                              ),
-                                              onPressed: _openServerDocs,
-                                              icon: const Icon(
-                                                Icons.open_in_new,
-                                                size: 16,
-                                              ),
-                                              label: Text(
-                                                l10n.serverConfigCustomArgsDocs,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
+                                        description: l10n
+                                            .serverConfigCustomArgsDescription,
                                         hintText:
                                             l10n.serverConfigCustomArgsHint,
                                         value: provider.customArgs,
@@ -502,6 +475,39 @@ class _ServerConfigViewState extends State<_ServerConfigView> {
                                         onChanged: provider.updateCustomArgs,
                                       ),
                                       const SizedBox(height: 12),
+                                      Text(
+                                        l10n.serverConfigStartupDocsDescription,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(
+                                              color: Theme.of(
+                                                context,
+                                              ).colorScheme.onSurfaceVariant,
+                                              height: 1.35,
+                                            ),
+                                      ),
+                                      TextButton.icon(
+                                        key: const Key(
+                                          'server_config_custom_args_docs',
+                                        ),
+                                        style: TextButton.styleFrom(
+                                          padding: EdgeInsets.zero,
+                                          alignment: Alignment.centerLeft,
+                                          textStyle: Theme.of(
+                                            context,
+                                          ).textTheme.bodySmall,
+                                        ),
+                                        onPressed: _openServerDocs,
+                                        icon: const Icon(
+                                          Icons.open_in_new,
+                                          size: 16,
+                                        ),
+                                        label: Text(
+                                          l10n.serverConfigCustomArgsDocs,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
                                       OutlinedButton.icon(
                                         key: const Key(
                                           'server_config_preview_command',

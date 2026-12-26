@@ -603,7 +603,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serverConfigCustomArgsDescription =>
-      'Append or override arguments generated from page settings, except model and network options. Separate arguments with spaces or newlines and quote values containing spaces. Incorrect arguments may cause server problems.\nFor environment variables and startup arguments, see:';
+      'Append or override arguments generated from page settings, except model and network options. Separate arguments with spaces or newlines and quote values containing spaces. Incorrect arguments may cause server problems.';
+
+  @override
+  String get serverConfigStartupDocsDescription =>
+      'For environment variables and startup arguments, see:';
 
   @override
   String get serverConfigCustomArgsDocs =>

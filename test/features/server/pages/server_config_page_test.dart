@@ -558,7 +558,7 @@ void main() {
         );
         expect(
           find.text(
-            '可以追加或覆盖页面自动生成的配置参数（模型和网络相关的除外），使用空格或换行分隔，含空格的值请加引号。注意，错误的参数可能导致服务异常。\n具体环境变量和启动参数详见：',
+            '可以追加或覆盖页面自动生成的配置参数（模型和网络相关的除外），使用空格或换行分隔，含空格的值请加引号。注意，错误的参数可能导致服务异常。',
           ),
           findsOneWidget,
         );
@@ -567,6 +567,26 @@ void main() {
           const Key('server_config_custom_args_docs'),
         );
         await tester.ensureVisible(docsLink);
+        final docsDescription = find.text('具体环境变量和启动参数详见：');
+        expect(docsDescription, findsOneWidget);
+        expect(
+          tester.getBottomLeft(field).dy,
+          lessThan(tester.getTopLeft(docsDescription).dy),
+        );
+        expect(
+          tester.getBottomLeft(docsDescription).dy,
+          lessThanOrEqualTo(tester.getTopLeft(docsLink).dy),
+        );
+        expect(
+          tester.getBottomLeft(docsLink).dy,
+          lessThan(
+            tester
+                .getTopLeft(
+                  find.byKey(const Key('server_config_preview_command')),
+                )
+                .dy,
+          ),
+        );
         await tester.tap(docsLink);
         await tester.pumpAndSettle();
         expect(

@@ -1199,8 +1199,14 @@ abstract class AppLocalizations {
   /// No description provided for @serverConfigCustomArgsDescription.
   ///
   /// In en, this message translates to:
-  /// **'Append or override arguments generated from page settings, except model and network options. Separate arguments with spaces or newlines and quote values containing spaces. Incorrect arguments may cause server problems.\nFor environment variables and startup arguments, see:'**
+  /// **'Append or override arguments generated from page settings, except model and network options. Separate arguments with spaces or newlines and quote values containing spaces. Incorrect arguments may cause server problems.'**
   String get serverConfigCustomArgsDescription;
+
+  /// No description provided for @serverConfigStartupDocsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'For environment variables and startup arguments, see:'**
+  String get serverConfigStartupDocsDescription;
 
   /// No description provided for @serverConfigCustomArgsDocs.
   ///

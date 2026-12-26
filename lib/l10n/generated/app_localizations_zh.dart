@@ -583,7 +583,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get serverConfigCustomArgsDescription =>
-      '可以追加或覆盖页面自动生成的配置参数（模型和网络相关的除外），使用空格或换行分隔，含空格的值请加引号。注意，错误的参数可能导致服务异常。\n具体环境变量和启动参数详见：';
+      '可以追加或覆盖页面自动生成的配置参数（模型和网络相关的除外），使用空格或换行分隔，含空格的值请加引号。注意，错误的参数可能导致服务异常。';
+
+  @override
+  String get serverConfigStartupDocsDescription => '具体环境变量和启动参数详见：';
 
   @override
   String get serverConfigCustomArgsDocs => 'llama.cpp 服务器参数文档';
