@@ -357,6 +357,52 @@ void main() {
     );
 
     test(
+      'commits all downloaded GGUF shards once with the first shard as entry point',
+      () async {
+        const first = 'UD-Q4_K_XL/model-00001-of-00002.gguf';
+        const second = 'UD-Q4_K_XL/model-00002-of-00002.gguf';
+        const projector = 'mmproj-F16.gguf';
+        final local = _FakeLocalModelRepository();
+        final record = _record(
+          stagingDirPath: tempDirectory.path,
+          status: DownloadStatus.queued,
+          remotePath: first,
+        );
+        for (final path in [second, projector]) {
+          record.files.add(
+            DownloadFileRecord(
+              remotePath: path,
+              fileName: path,
+              totalBytes: 10,
+            ),
+          );
+        }
+        final service = _BlockingDownloadService()..release.complete();
+        final provider = DownloadProvider(
+          taskRepository: _MemoryTaskRepository([record]),
+          downloadService: service,
+          settingsStore: _MemorySettingsStore(),
+          localModelRepository: local,
+          logger: AppLogger(),
+        );
+        addTearDown(provider.dispose);
+
+        final completed = <String>[];
+        provider.onDownloadCompleted = completed.add;
+        await provider.load();
+        await _waitFor(() => provider.tasks.isEmpty);
+        expect(completed, ['model']);
+        expect(service.callCount, 3);
+        expect(local.adoptedNames, ['model']);
+        expect(local.adoptedModelFiles, [
+          '${tempDirectory.path}/$first',
+          '${tempDirectory.path}/$second',
+        ]);
+        expect(local.adoptedMmprojPath, '${tempDirectory.path}/$projector');
+      },
+    );
+
+    test(
       'commits a replacement mmproj onto the target library model',
       () async {
         final local = _FakeLocalModelRepository();
@@ -556,11 +602,14 @@ class _FakeLocalModelRepository extends LocalModelRepository {
 
   final List<String> adoptedMmprojModelIds = <String>[];
   final List<String> adoptedNames = <String>[];
+  final List<String> adoptedModelFiles = [];
+  String? adoptedMmprojPath;
 
   @override
   Future<ModelDescriptor> adoptDownloadedModel({
     required String modelName,
     required File modelFile,
+    List<File> additionalShards = const [],
     File? mmprojFile,
     String? mmprojRemotePath,
     String? sourceValue,
@@ -568,6 +617,11 @@ class _FakeLocalModelRepository extends LocalModelRepository {
     String? revision,
   }) async {
     adoptedNames.add(modelName);
+    adoptedModelFiles.addAll([
+      modelFile.path,
+      for (final file in additionalShards) file.path,
+    ]);
+    adoptedMmprojPath = mmprojFile?.path;
     return ModelDescriptor(
       id: 'model',
       modelName: modelName,

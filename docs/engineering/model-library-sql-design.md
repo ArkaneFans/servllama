@@ -16,7 +16,7 @@
 | `runtime_id` / `name` | 传给底层引擎的运行 ID 与界面显示名；由名称协调器保证唯一性并同步更新 |
 | `kind` / `state` | 资产类型（`llm` / `asr` / `tts`）与状态；语言模型登记为 `ready`，语音模型保留安装状态 |
 | `engine` / `storage_owner` | 引擎类型与文件归属：私有 GGUF 为 `app`，私有 MNN 为 `mnn_engine`，外部引用为 `external` |
-| `path` | GGUF 文件路径或 MNN 模型目录路径 |
+| `path` | GGUF 文件路径（分片模型登记第一片路径，大小为所有分片之和）或 MNN 模型目录路径 |
 | `manifest` | GGUF 保存大小、时间、投影器和下载来源等详情；MNN 保存 `sizeBytes`、`importedAt`、`images`、`tools`、`warnings` |
 
 对外暴露两个纯 SQL 查询：`listLlmAssets()` 只返回 `kind='llm' AND state='ready'`，供模型库和聊天/助手选择器使用；`listAssets()` 返回全部类型和状态，供语音等模块使用。

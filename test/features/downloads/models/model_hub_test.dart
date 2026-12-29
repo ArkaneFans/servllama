@@ -47,6 +47,65 @@ void main() {
     );
 
     test(
+      'groups only complete splits within one directory and ignores draft heads',
+      () {
+        const first = HubRepoFile(
+          path: 'A/Qwen4-Q4_K_XL-00001-of-00002.gguf',
+          sizeBytes: 20,
+        );
+        const second = HubRepoFile(
+          path: 'A/Qwen4-Q4_K_XL-00002-of-00002.gguf',
+          sizeBytes: 12,
+        );
+        final repo = HubRepoDetail(
+          summary: detail.summary,
+          files: const [
+            second,
+            first,
+            HubRepoFile(
+              path: 'B/Qwen4-Q4_K_XL-00001-of-00002.gguf',
+              sizeBytes: 20,
+            ),
+            HubRepoFile(
+              path: 'C/Qwen4-Q4_K_XL-00002-of-00002.gguf',
+              sizeBytes: 12,
+            ),
+            HubRepoFile(
+              path: 'A/Qwen4-Q4_K_XL-00001-of-00003.gguf',
+              sizeBytes: 10,
+            ),
+            HubRepoFile(
+              path: 'A/Qwen4-Q5_K_M-00001-of-00002.gguf',
+              sizeBytes: 20,
+            ),
+            HubRepoFile(
+              path: 'A/Qwen4-Q6_K-00002-of-00002.gguf',
+              sizeBytes: 15,
+            ),
+            HubRepoFile(path: 'A/mtp/mtp-Qwen4-Q4_K.gguf', sizeBytes: 4),
+            HubRepoFile(path: 'MTP/mmproj-F16.gguf', sizeBytes: 2),
+            HubRepoFile(path: 'MTP/mtp-Qwen4-Q4_K.gguf', sizeBytes: 4),
+            HubRepoFile(path: 'MTP/dflash-Qwen4-Q4_K_M.gguf', sizeBytes: 5),
+            firstMmproj,
+            q4,
+          ],
+        );
+
+        final models = repo.ggufQuantizations;
+        expect(models, hasLength(2));
+        expect(repo.mmprojFiles, [firstMmproj]);
+        final split = models.singleWhere((model) => model.path == first.path);
+        expect(split.modelName, 'Qwen4-Q4_K_XL');
+        expect(split.files, [first, second]);
+        expect(split.sizeBytes, 32);
+        expect(split.files.first.quantLabel, 'Q4_K_XL');
+        expect(models.singleWhere((model) => model.path == q4.path).files, [
+          q4,
+        ]);
+      },
+    );
+
+    test(
       'lists projector files in repository order and keeps the first one',
       () {
         expect(detail.hasMmproj, isTrue);

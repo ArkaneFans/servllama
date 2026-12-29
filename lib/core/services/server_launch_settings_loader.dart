@@ -90,6 +90,9 @@ class ServerLaunchSettingsLoader {
         await _kvStorage.getString(ServerPrefsKeys.cacheTypeV),
       ),
       useMmap: await _kvStorage.getBool(ServerPrefsKeys.useMmap) ?? true,
+      lazyMode: _readLazyMode(
+        await _kvStorage.getString(ServerPrefsKeys.lazyMode),
+      ),
       customArgs: await _kvStorage.getString(ServerPrefsKeys.customArgs) ?? '',
       customEnvironment:
           await _kvStorage.getString(ServerPrefsKeys.customEnvironment) ?? '',
@@ -161,6 +164,10 @@ class ServerLaunchSettingsLoader {
       settings.cacheTypeV.name,
     );
     await _kvStorage.setBool(ServerPrefsKeys.useMmap, settings.useMmap);
+    await _kvStorage.setString(
+      ServerPrefsKeys.lazyMode,
+      settings.lazyMode.name,
+    );
     await _kvStorage.setString(ServerPrefsKeys.customArgs, settings.customArgs);
     await _kvStorage.setString(
       ServerPrefsKeys.customEnvironment,
@@ -213,6 +220,11 @@ class ServerLaunchSettingsLoader {
         (pooling) => pooling.name == value,
         orElse: () => EmbeddingPooling.auto,
       );
+
+  LlamaLazyMode _readLazyMode(String? value) => LlamaLazyMode.values.firstWhere(
+    (mode) => mode.name == value,
+    orElse: () => LlamaLazyMode.auto,
+  );
 
   KvCacheType _readKvCacheType(String? value) => KvCacheType.values.firstWhere(
     (type) => type.name == value,

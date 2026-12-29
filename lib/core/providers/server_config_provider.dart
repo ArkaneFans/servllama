@@ -83,6 +83,7 @@ class ServerConfigProvider extends ChangeNotifier {
   KvCacheType get cacheTypeK => _settings.cacheTypeK;
   KvCacheType get cacheTypeV => _settings.cacheTypeV;
   bool get useMmap => _settings.useMmap;
+  LlamaLazyMode get lazyMode => _settings.lazyMode;
   String get customArgs => _settings.customArgs;
   String get customEnvironment => _settings.customEnvironment;
   ServerEnvironmentException? get customEnvironmentError {
@@ -280,6 +281,10 @@ class ServerConfigProvider extends ChangeNotifier {
 
   Future<void> updateUseMmap(bool value) {
     return _apply(_settings.copyWith(useMmap: value));
+  }
+
+  Future<void> updateLazyMode(LlamaLazyMode value) {
+    return _apply(_settings.copyWith(lazyMode: value));
   }
 
   Future<void> updateCustomEnvironment(String value) =>
@@ -559,6 +564,7 @@ class ServerConfigProvider extends ChangeNotifier {
         a.cacheTypeK == b.cacheTypeK &&
         a.cacheTypeV == b.cacheTypeV &&
         a.useMmap == b.useMmap &&
+        a.lazyMode == b.lazyMode &&
         a.customArgs == b.customArgs &&
         a.customEnvironment == b.customEnvironment &&
         a.logEnabled == b.logEnabled &&

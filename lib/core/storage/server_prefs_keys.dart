@@ -15,6 +15,7 @@ class ServerPrefsKeys {
   static const String cacheTypeK = 'server.cache_type_k';
   static const String cacheTypeV = 'server.cache_type_v';
   static const String useMmap = 'server.use_mmap';
+  static const String lazyMode = 'server.llama_cpp_lazy_mode';
   static const String customArgs = 'server.custom_args';
   static const String customEnvironment = 'server.custom_environment';
   static const String logEnabled = 'server.log_enabled';

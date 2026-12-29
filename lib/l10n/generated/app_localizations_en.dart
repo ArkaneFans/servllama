@@ -576,7 +576,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serverConfigUseMmapSubtitle =>
-      'Improves model loading performance';
+      'Map the model file into memory to allow on-demand reads.';
+
+  @override
+  String get serverConfigLazyMode => 'Load on demand from storage';
+
+  @override
+  String get serverConfigLazyModeDescription =>
+      'Read supported tensors such as Qwen4’s n-gram table as needed. Auto applies only to tensors larger than 4 GiB. This can save RAM but may slow inference.';
 
   @override
   String get serverConfigCustomEnvironment => 'Custom environment variables';
@@ -851,6 +858,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get modelErrorUnsupportedGgufFile => 'Only .gguf files are supported.';
 
   @override
+  String get modelOperationInvalidGgufShards =>
+      'Use all GGUF shards of one model and quantization. Select them together when copying, or keep them in the same folder for an external model.';
+
+  @override
   String get modelErrorSelectedModelFileMissing =>
       'The selected model file does not exist.';
 
@@ -1060,7 +1071,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get modelAddGguf => 'Import a GGUF file';
 
   @override
-  String get modelAddGgufDesc => 'A single GGUF model file for llama.cpp';
+  String get modelAddGgufDesc =>
+      'Select one GGUF model file or all its shards together';
 
   @override
   String get modelAddMnnDir => 'Import an MNN directory';

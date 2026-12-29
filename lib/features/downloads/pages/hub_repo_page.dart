@@ -18,14 +18,16 @@ import 'package:servllama/l10n/l10n.dart';
 import 'package:servllama/shared/l10n/runtime_labels.dart';
 import 'package:servllama/shared/widgets/engine_badge.dart';
 
-/// Quant file plus the currently selected projector when vision is on.
+/// All quantization shards plus the currently selected projector when vision is on.
 List<HubRepoFile> ggufDownloadFiles({
   required HubRepoFile quantFile,
+  Iterable<HubRepoFile> additionalShards = const [],
   required bool visionEnabled,
   HubRepoFile? mmprojFile,
 }) {
   return <HubRepoFile>[
     quantFile,
+    ...additionalShards,
     if (visionEnabled && mmprojFile != null) mmprojFile,
   ];
 }
@@ -223,29 +225,22 @@ class _HubRepoPageState extends State<HubRepoPage> {
                   onVisionTap: detail.hasMmproj
                       ? () => _openVisionSheet(detail)
                       : null,
-                  onDownload: (file) => _startDownload(
+                  onDownload: (quant) => _startDownload(
                     detail: detail,
                     files: ggufDownloadFiles(
-                      quantFile: file,
+                      quantFile: quant.files.first,
+                      additionalShards: quant.files.skip(1),
                       visionEnabled: _visionEnabled,
                       mmprojFile: _resolvedMmproj(detail),
                     ),
-                    modelName: _deriveModelName(file),
-                    queuedLabel: file.fileName,
-                    quantLabel: file.quantLabel,
+                    modelName: quant.modelName,
+                    queuedLabel: quant.label,
+                    quantLabel: quant.files.first.quantLabel,
                   ),
                 );
         },
       ),
     );
-  }
-
-  /// The single-model server uses the downloaded model name as its API alias.
-  String _deriveModelName(HubRepoFile file) {
-    final fileName = file.fileName;
-    return fileName.toLowerCase().endsWith('.gguf')
-        ? fileName.substring(0, fileName.length - 5)
-        : fileName;
   }
 
   HubRepoFile? _resolvedMmproj(HubRepoDetail detail) {
@@ -309,18 +304,18 @@ class _GgufBody extends StatelessWidget {
   final bool visionEnabled;
   final HubRepoFile? selectedMmproj;
   final Set<String> queuedFilePaths;
-  final ValueChanged<HubRepoFile> onDownload;
+  final ValueChanged<HubGgufQuantization> onDownload;
   final VoidCallback? onVisionTap;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final files = List<HubRepoFile>.from(detail.ggufFiles)
+    final quants = detail.ggufQuantizations
       // Smallest first: the tiers a phone can actually run come to the top.
       ..sort((left, right) => left.sizeBytes.compareTo(right.sizeBytes));
 
-    if (files.isEmpty) {
+    if (quants.isEmpty) {
       return Padding(
         padding: const EdgeInsets.all(20),
         child: NoticeBanner(
@@ -345,17 +340,17 @@ class _GgufBody extends StatelessWidget {
             ),
           ),
         ),
-        for (final file in files)
+        for (final quant in quants)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: _QuantRow(
-              file: file,
-              feasibility: discovery.feasibilityOf(file.path),
+              quant: quant,
+              feasibility: discovery.feasibilityOf(quant.path),
               visionEnabled: visionEnabled,
               selectedMmproj: selectedMmproj,
-              isQueued: queuedFilePaths.contains(file.path),
+              isQueued: queuedFilePaths.contains(quant.path),
               onVisionTap: onVisionTap,
-              onDownload: () => onDownload(file),
+              onDownload: () => onDownload(quant),
             ),
           ),
       ],
@@ -457,7 +452,7 @@ class _RepoHeader extends StatelessWidget {
 
 class _QuantRow extends StatelessWidget {
   const _QuantRow({
-    required this.file,
+    required this.quant,
     required this.feasibility,
     required this.onDownload,
     this.visionEnabled = false,
@@ -466,7 +461,7 @@ class _QuantRow extends StatelessWidget {
     this.onVisionTap,
   });
 
-  final HubRepoFile file;
+  final HubGgufQuantization quant;
   final ModelFeasibility feasibility;
   final VoidCallback onDownload;
   final bool visionEnabled;
@@ -514,7 +509,7 @@ class _QuantRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    file.fileName,
+                    quant.label,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleSmall?.copyWith(
@@ -523,7 +518,7 @@ class _QuantRow extends StatelessWidget {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    '${FormatUtils.bytes(file.sizeBytes)} · '
+                    '${FormatUtils.bytes(quant.sizeBytes)} · '
                     '${RuntimeLabels.feasibility(l10n, feasibility)}',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: tone == StatusTone.danger
@@ -544,7 +539,7 @@ class _QuantRow extends StatelessWidget {
                   if (onVisionTap != null) ...[
                     const SizedBox(height: 6),
                     TextButton(
-                      key: Key('quant_vision_button_${file.path}'),
+                      key: Key('quant_vision_button_${quant.path}'),
                       onPressed: onVisionTap,
                       style: TextButton.styleFrom(
                         padding: const EdgeInsets.symmetric(
@@ -591,7 +586,7 @@ class _QuantRow extends StatelessWidget {
             ),
             const SizedBox(width: 4),
             IconButton(
-              key: Key('quant_download_button_${file.path}'),
+              key: Key('quant_download_button_${quant.path}'),
               tooltip: isQueued
                   ? l10n.repoDownloadQueued
                   : l10n.repoDownloadAction,

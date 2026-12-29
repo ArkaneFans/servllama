@@ -339,6 +339,28 @@ class _ServerConfigViewState extends State<_ServerConfigView> {
                                     value: provider.useMmap,
                                     onChanged: provider.updateUseMmap,
                                   ),
+                                  if (provider.useMmap)
+                                    SegmentedSetting<LlamaLazyMode>(
+                                      label: l10n.serverConfigLazyMode,
+                                      description:
+                                          l10n.serverConfigLazyModeDescription,
+                                      value: provider.lazyMode,
+                                      options: [
+                                        SegmentedSettingOption(
+                                          value: LlamaLazyMode.auto,
+                                          label: l10n.commonAuto,
+                                        ),
+                                        SegmentedSettingOption(
+                                          value: LlamaLazyMode.on,
+                                          label: l10n.commonEnable,
+                                        ),
+                                        SegmentedSettingOption(
+                                          value: LlamaLazyMode.off,
+                                          label: l10n.commonDisable,
+                                        ),
+                                      ],
+                                      onChanged: provider.updateLazyMode,
+                                    ),
                                   SwitchSettingTile(
                                     key: const Key(
                                       'server_config_embedding_mode',

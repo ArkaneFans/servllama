@@ -702,6 +702,8 @@ class ModelManagementProvider extends ChangeNotifier {
       switch (error.code) {
         case ModelOperationErrorCode.unsupportedGgufFile:
           return l10n.modelErrorUnsupportedGgufFile;
+        case ModelOperationErrorCode.invalidGgufShards:
+          return l10n.modelOperationInvalidGgufShards;
         case ModelOperationErrorCode.selectedModelFileMissing:
           return l10n.modelErrorSelectedModelFileMissing;
         case ModelOperationErrorCode.invalidModelName:
