@@ -143,7 +143,13 @@ class McpClient {
       await r.data?.stream.drain<void>();
       return;
     }
-    _subscription = decodeServerEvents(r.data!.stream).listen(
+    // Dio reports cancellation on the byte stream. Handle our own close
+    // before the async* SSE decoder loses its listener during shutdown.
+    final bytes = r.data!.stream.handleError(
+      (Object _) {},
+      test: (error) => _closed && identical(error, _lifetime.cancelError),
+    );
+    _subscription = decodeServerEvents(bytes).listen(
       (e) {
         try {
           if (e.event == 'endpoint') {
