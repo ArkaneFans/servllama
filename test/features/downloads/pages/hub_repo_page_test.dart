@@ -35,6 +35,45 @@ void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
 
   group('HubRepoPage GGUF vision picker', () {
+    testWidgets('one quant row queues all shards in order plus the projector', (
+      tester,
+    ) async {
+      const stem = 'Qwen4-35B-A3B-UD-Q4_K_XL';
+      const first = HubRepoFile(
+        path: 'UD-Q4_K_XL/$stem-00001-of-00002.gguf',
+        sizeBytes: 40,
+      );
+      const second = HubRepoFile(
+        path: 'UD-Q4_K_XL/$stem-00002-of-00002.gguf',
+        sizeBytes: 30,
+      );
+      final downloads = _RecordingDownloadProvider();
+      addTearDown(downloads.dispose);
+      await tester.pumpWidget(
+        _host(
+          files: const [second, firstMmproj, first],
+          downloads: downloads,
+          memory: const DeviceMemoryInfo(totalBytes: 128, availableBytes: 80),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _openRepo(tester);
+
+      expect(find.text(stem), findsOneWidget);
+      expect(
+        find.text('70 B · ${l10n.feasibilityNotEnoughMemory}'),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(Key('quant_download_button_${second.path}')),
+        findsNothing,
+      );
+      await tester.tap(find.byKey(Key('quant_download_button_${first.path}')));
+      await _settle(tester);
+      expect(downloads.calls.single.files, [first, second, firstMmproj]);
+      expect(downloads.tasks.single.modelName, stem);
+    });
+
     testWidgets('does not enqueue the same quant twice', (tester) async {
       final downloads = _RecordingDownloadProvider();
       addTearDown(downloads.dispose);
@@ -288,6 +327,7 @@ class _FakeLocalModelRepository extends LocalModelRepository {
   Future<ModelDescriptor> adoptDownloadedModel({
     required String modelName,
     required File modelFile,
+    List<File> additionalShards = const [],
     File? mmprojFile,
     String? mmprojRemotePath,
     String? sourceValue,

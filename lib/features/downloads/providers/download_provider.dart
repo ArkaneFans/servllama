@@ -27,7 +27,7 @@ import 'package:servllama/features/downloads/services/hugging_face_route_resolve
 
 /// Owns the download queue: which tasks exist, which are running, and what
 /// happens to the bytes once they land. A finished task is committed into the
-/// unified model library — as a GGUF file for llama.cpp, or by handing the
+/// unified model library — as a GGUF model for llama.cpp, or by handing the
 /// staged directory to the MNN plugin's `importModelFromPath`.
 class DownloadProvider extends ChangeNotifier {
   DownloadProvider({
@@ -270,7 +270,7 @@ class DownloadProvider extends ChangeNotifier {
   }
 
   /// Queues a download. [files] is the full set of remote files for one
-  /// model: a single GGUF (plus optional mmproj) for llama.cpp, or every file
+  /// model: all GGUF parts (plus optional mmproj) for llama.cpp, or every file
   /// of an MNN model directory.
   Future<DownloadTaskView> enqueue({
     required InferenceEngine engine,
@@ -588,7 +588,7 @@ class DownloadProvider extends ChangeNotifier {
     final engine = InferenceEngine.fromStorageValue(record.engineValue);
     switch (engine) {
       case InferenceEngine.llamaCpp:
-        File? modelFile;
+        final modelFiles = <File>[];
         File? mmprojFile;
         String? mmprojRemotePath;
         for (final file in record.files) {
@@ -599,7 +599,7 @@ class DownloadProvider extends ChangeNotifier {
             mmprojFile = File(path);
             mmprojRemotePath = file.remotePath;
           } else {
-            modelFile = File(path);
+            modelFiles.add(File(path));
           }
         }
         if (isMmprojReplacement) {
@@ -612,12 +612,12 @@ class DownloadProvider extends ChangeNotifier {
             remotePath: mmprojRemotePath,
           );
         } else {
-          if (modelFile == null) {
+          if (modelFiles.isEmpty) {
             throw StateError('download produced no model file');
           }
           await _commitGguf(
             record: record,
-            modelFile: modelFile,
+            modelFiles: modelFiles,
             mmprojFile: mmprojFile,
             mmprojRemotePath: mmprojRemotePath,
           );
@@ -732,7 +732,9 @@ class DownloadProvider extends ChangeNotifier {
     }
     for (final file in record.files) {
       if (!isMmprojFileName(file.fileName)) {
-        return file.fileName;
+        return GgufShard.parse(file.fileName) == null
+            ? file.fileName
+            : record.modelName;
       }
     }
     return record.modelName;
@@ -888,7 +890,7 @@ class DownloadProvider extends ChangeNotifier {
 
   Future<void> _commitGguf({
     required DownloadTaskRecord record,
-    required File modelFile,
+    required List<File> modelFiles,
     required File? mmprojFile,
     String? mmprojRemotePath,
   }) async {
@@ -896,7 +898,8 @@ class DownloadProvider extends ChangeNotifier {
       try {
         await _localModelRepository.adoptDownloadedModel(
           modelName: record.modelName,
-          modelFile: modelFile,
+          modelFile: modelFiles.first,
+          additionalShards: modelFiles.skip(1).toList(),
           mmprojFile: mmprojFile,
           mmprojRemotePath: mmprojRemotePath,
           sourceValue: record.sourceValue,

@@ -56,25 +56,37 @@ class LocalModelRepository {
     return descriptors;
   }
 
+  Future<List<PickedGgufFile>> _validateFiles(
+    List<PickedGgufFile> files,
+  ) async {
+    final ordered = GgufShard.ordered(files, (file) => file.fileName);
+    final seen = <String>{};
+    for (final file in ordered) {
+      final stat = await File(file.path).stat();
+      if (stat.type != FileSystemEntityType.file) {
+        throw const ModelOperationException(
+          ModelOperationErrorCode.selectedModelFileMissing,
+        );
+      }
+      if (!seen.add(file.path) || (files.length > 1 && stat.size == 0)) {
+        throw const ModelOperationException(
+          ModelOperationErrorCode.invalidGgufShards,
+        );
+      }
+    }
+    return ordered;
+  }
+
   Future<ModelDescriptor> importModel(
     PickedGgufFile pickedFile, {
     String? modelName,
   }) async {
-    if (!_isGgufFileName(pickedFile.fileName)) {
-      throw const ModelOperationException(
-        ModelOperationErrorCode.unsupportedGgufFile,
-      );
-    }
-
-    final sourceFile = File(pickedFile.path);
-    if (!await sourceFile.exists()) {
-      throw const ModelOperationException(
-        ModelOperationErrorCode.selectedModelFileMissing,
-      );
-    }
-
+    final files = await _validateFiles([
+      pickedFile,
+      ...pickedFile.additionalShards,
+    ]);
     final resolvedModelName =
-        modelName?.trim() ?? modelNameFromFileName(pickedFile.fileName);
+        modelName?.trim() ?? modelNameFromFileName(files.first.fileName);
     if (resolvedModelName.isEmpty) {
       throw const ModelOperationException(
         ModelOperationErrorCode.invalidModelName,
@@ -103,17 +115,19 @@ class LocalModelRepository {
     }
     await modelDirectory.create(recursive: true);
 
-    final storedFilePath = _joinPath(modelDirectory.path, pickedFile.fileName);
-
     try {
-      final copiedFile = await sourceFile.copy(storedFilePath);
-      final fileSize = await copiedFile.length();
+      var fileSize = 0;
+      for (final file in files) {
+        final target = _joinPath(modelDirectory.path, file.fileName);
+        final copy = await File(file.path).copy(target);
+        fileSize += await copy.length();
+      }
       final descriptor = ModelDescriptor(
         id: _generateModelId(),
         modelName: resolvedModelName,
         sizeBytes: fileSize,
         storedDirectoryPath: modelDirectory.path,
-        storedFilePath: copiedFile.path,
+        storedFilePath: _joinPath(modelDirectory.path, files.first.fileName),
         importedAt: DateTime.now(),
       );
       final store = await _store;
@@ -130,16 +144,42 @@ class LocalModelRepository {
     required String modelName,
     int sizeBytes = 0,
   }) async {
+    // Unlike SAF copies, these are real paths. A selection of any part
+    // identifies the same model, rooted at the first file for llama.cpp.
+    var path = pickedFile.path;
+    final shard = GgufShard.parse(path);
+    if (shard != null) {
+      const invalid = ModelOperationException(
+        ModelOperationErrorCode.invalidGgufShards,
+      );
+      if (shard.index < 1 ||
+          shard.index > shard.count ||
+          isMmprojFileName(path) ||
+          p.basename(path) != shard.fileNameFor(shard.index)) {
+        throw invalid;
+      }
+      final parent = p.dirname(path);
+      path = p.join(parent, shard.fileNameFor(1));
+      sizeBytes = 0;
+      for (var i = 1; i <= shard.count; i++) {
+        final file = File(p.join(parent, shard.fileNameFor(i)));
+        final stat = await file.stat();
+        if (stat.type != FileSystemEntityType.file || stat.size <= 0) {
+          throw invalid;
+        }
+        sizeBytes += stat.size;
+      }
+    }
     final store = await _store;
     for (final model in await store.list()) {
-      if (model.storedFilePath == pickedFile.path) return model;
+      if (model.storedFilePath == path) return model;
     }
     final descriptor = ModelDescriptor(
       id: _generateModelId(),
       modelName: modelName,
       sizeBytes: sizeBytes,
-      storedDirectoryPath: File(pickedFile.path).parent.path,
-      storedFilePath: pickedFile.path,
+      storedDirectoryPath: File(path).parent.path,
+      storedFilePath: path,
       importedAt: DateTime.now(),
       isExternal: true,
     );
@@ -378,13 +418,14 @@ class LocalModelRepository {
     return updated;
   });
 
-  /// Registers an already-downloaded GGUF file by *moving* it into the models
+  /// Registers downloaded GGUF files by *moving* them into the models
   /// directory. Import copies, which would mean writing a second multi-GB copy
   /// of a file the app just wrote itself; downloads land in private storage on
   /// the same volume, so a rename is both correct and free.
   Future<ModelDescriptor> adoptDownloadedModel({
     required String modelName,
     required File modelFile,
+    List<File> additionalShards = const [],
     File? mmprojFile,
     String? mmprojRemotePath,
     String? sourceValue,
@@ -399,9 +440,13 @@ class LocalModelRepository {
     }
     _validateModelName(trimmedName);
 
-    if (!await modelFile.exists()) {
+    final files = await _validateFiles([
+      for (final file in [modelFile, ...additionalShards])
+        PickedGgufFile(path: file.path, fileName: _fileName(file.path)),
+    ]);
+    if (mmprojFile != null && !isMmprojFileName(mmprojFile.path)) {
       throw const ModelOperationException(
-        ModelOperationErrorCode.selectedModelFileMissing,
+        ModelOperationErrorCode.unsupportedMmprojFile,
       );
     }
 
@@ -421,27 +466,34 @@ class LocalModelRepository {
     }
     await modelDirectory.create(recursive: true);
 
-    try {
-      final fileName = modelFile.path.split(RegExp(r'[\\/]')).last;
-      final stored = await _moveInto(modelFile, modelDirectory.path, fileName);
+    final moved = <File, File>{};
+    Future<File> move(File source) async {
+      final destination = await _moveInto(
+        source,
+        modelDirectory.path,
+        _fileName(source.path),
+      );
+      moved[source] = destination;
+      return destination;
+    }
 
+    try {
+      var fileSize = 0;
+      for (final file in files) {
+        final stored = await move(File(file.path));
+        fileSize += await stored.length();
+      }
       String? storedMmprojPath;
       if (mmprojFile != null && await mmprojFile.exists()) {
-        final mmprojName = mmprojFile.path.split(RegExp(r'[\\/]')).last;
-        final storedMmproj = await _moveInto(
-          mmprojFile,
-          modelDirectory.path,
-          mmprojName,
-        );
-        storedMmprojPath = storedMmproj.path;
+        storedMmprojPath = (await move(mmprojFile)).path;
       }
 
       final descriptor = ModelDescriptor(
         id: _generateModelId(),
         modelName: trimmedName,
-        sizeBytes: await stored.length(),
+        sizeBytes: fileSize,
         storedDirectoryPath: modelDirectory.path,
-        storedFilePath: stored.path,
+        storedFilePath: _joinPath(modelDirectory.path, files.first.fileName),
         importedAt: DateTime.now(),
         mmprojFilePath: storedMmprojPath,
         mmprojFiles: <String, String>{
@@ -457,6 +509,16 @@ class LocalModelRepository {
       _logger.info('已收录下载的模型: $trimmedName', channel: LogChannel.model);
       return descriptor;
     } catch (_) {
+      // Keep staged downloads retryable after a failed move or DB commit.
+      // Never overwrite a concurrently restored source during rollback.
+      for (final entry in moved.entries) {
+        if (await entry.key.exists()) rethrow;
+        await _moveInto(
+          entry.value,
+          entry.key.parent.path,
+          _fileName(entry.key.path),
+        );
+      }
       await _cleanupDirectory(modelDirectory.path);
       rethrow;
     }
@@ -625,6 +687,8 @@ class LocalModelRepository {
     if (trimmed.isEmpty) {
       return '';
     }
+    final shard = GgufShard.parse(trimmed);
+    if (shard != null) return shard.stem.trim();
     const suffix = '.gguf';
     if (trimmed.toLowerCase().endsWith(suffix)) {
       return trimmed.substring(0, trimmed.length - suffix.length).trim();
@@ -652,8 +716,6 @@ class LocalModelRepository {
       );
     }
   }
-
-  bool _isGgufFileName(String fileName) => isGgufFileName(fileName);
 
   bool _isMmprojFileName(String fileName) => isMmprojFileName(fileName);
 

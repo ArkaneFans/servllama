@@ -1,5 +1,6 @@
 enum ModelOperationErrorCode {
   unsupportedGgufFile,
+  invalidGgufShards,
   selectedModelFileMissing,
   invalidModelName,
   duplicateModelName,

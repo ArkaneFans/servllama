@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:servllama/core/database/app_database.dart';
+import 'package:servllama/core/errors/model_operation_exception.dart';
 import 'package:servllama/core/repositories/local_model_repository.dart';
 import 'package:servllama/core/repositories/unified_model_repository.dart';
 import 'package:servllama/core/services/gguf_file_picker.dart';
@@ -77,6 +78,54 @@ void main() {
         modelName: 'Other',
       );
       expect(duplicate.id, model.id);
+    },
+  );
+
+  test(
+    'external GGUF parts must be complete, share one ID and remain in place',
+    () async {
+      const first = 'Qwen4-UD-Q4_K_XL-00001-of-00002.gguf';
+      const last = 'Qwen4-UD-Q4_K_XL-00002-of-00002.gguf';
+      final weights = File('${root.path}/$first');
+      final table = await File('${root.path}/$last').writeAsString('table');
+      final selection = PickedGgufFile(path: table.path, fileName: last);
+      for (final empty in [false, true]) {
+        if (empty) await weights.create();
+        await expectLater(
+          local.addExternalModel(selection, modelName: 'Split'),
+          throwsA(
+            isA<ModelOperationException>().having(
+              (error) => error.code,
+              'code',
+              ModelOperationErrorCode.invalidGgufShards,
+            ),
+          ),
+        );
+        expect(await local.listModels(), isEmpty);
+      }
+
+      await weights.writeAsString('model');
+      final model = await local.addExternalModel(
+        selection,
+        modelName: 'Split',
+        sizeBytes: 5,
+      );
+      expect(model.isExternal, isTrue);
+      expect(model.storedFilePath, weights.path);
+      expect(model.sizeBytes, 10);
+      final duplicate = await local.addExternalModel(
+        PickedGgufFile(path: weights.path, fileName: first),
+        modelName: 'Other',
+      );
+      expect(duplicate.id, model.id);
+      final renamed = await local.renameModel(model.id, 'Alias');
+      expect(renamed.storedFilePath, weights.path);
+      expect((await unified.listAssets()).single.storageOwner, 'external');
+      await local.deleteModel(model.id);
+      expect(await local.listModels(), isEmpty);
+      expect(await weights.readAsString(), 'model');
+      expect(await table.readAsString(), 'table');
+      expect(await Directory('${root.path}/app/models').exists(), isFalse);
     },
   );
 

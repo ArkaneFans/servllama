@@ -87,6 +87,80 @@ void main() {
       );
     });
 
+    test('reads the embedding table on demand alongside device offload', () {
+      final args = builder.build(
+        const ServerLaunchSettings(lazyMode: LlamaLazyMode.on),
+        modelPath: modelPath,
+        modelAlias: modelAlias,
+        offloadBackend: LlamaCppBackend.hexagon,
+      );
+      expect(
+        args,
+        containsAllInOrder([
+          '--load-mode',
+          'mmap',
+          '--lazy-mode',
+          'on',
+          '--override-tensor',
+          'per_layer_token_embd=CPU',
+          '--device',
+          'HTP0',
+        ]),
+      );
+    });
+
+    test('custom scalar options can still override lazy reads on CPU', () {
+      final args = builder.build(
+        const ServerLaunchSettings(
+          lazyMode: LlamaLazyMode.on,
+          customArgs: '--load-mode none --lazy-mode off',
+        ),
+        modelPath: modelPath,
+        modelAlias: modelAlias,
+      );
+      expect(
+        args,
+        containsAllInOrder([
+          '--load-mode',
+          'mmap',
+          '--lazy-mode',
+          'on',
+          '--device',
+          'none',
+          '--load-mode',
+          'none',
+          '--lazy-mode',
+          'off',
+        ]),
+      );
+    });
+
+    test('disabling mmap takes priority over a saved lazy mode', () {
+      const settings = ServerLaunchSettings(lazyMode: LlamaLazyMode.on);
+      final args = builder.build(
+        settings.copyWith(useMmap: false),
+        modelPath: modelPath,
+        modelAlias: modelAlias,
+      );
+      expect(
+        args,
+        containsAllInOrder(['--load-mode', 'none', '--lazy-mode', 'off']),
+      );
+      expect(args, isNot(contains('--override-tensor')));
+      expect(args, isNot(contains('on')));
+    });
+
+    test('can keep embeddings resident with mmap still enabled', () {
+      final args = builder.build(
+        const ServerLaunchSettings(lazyMode: LlamaLazyMode.off),
+        modelPath: modelPath,
+        modelAlias: modelAlias,
+      );
+      expect(args, containsAllInOrder(['--lazy-mode', 'off']));
+      expect(args, isNot(contains('--load-mode')));
+      expect(args, isNot(contains('--override-tensor')));
+    });
+
     test('includes optional flags when configured', () {
       final settings = ServerLaunchSettings(
         listenMode: ServerListenMode.allInterfaces,
@@ -136,7 +210,10 @@ void main() {
           'f16',
           '--mmproj',
           '/app/models/qwen/mmproj.gguf',
-          '--no-mmap',
+          '--load-mode',
+          'none',
+          '--lazy-mode',
+          'off',
           '--api-key',
           'secret',
           '--log-verbosity',

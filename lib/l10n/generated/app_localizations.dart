@@ -1157,8 +1157,20 @@ abstract class AppLocalizations {
   /// No description provided for @serverConfigUseMmapSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Improves model loading performance'**
+  /// **'Map the model file into memory to allow on-demand reads.'**
   String get serverConfigUseMmapSubtitle;
+
+  /// No description provided for @serverConfigLazyMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Load on demand from storage'**
+  String get serverConfigLazyMode;
+
+  /// No description provided for @serverConfigLazyModeDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Read supported tensors such as Qwen4’s n-gram table as needed. Auto applies only to tensors larger than 4 GiB. This can save RAM but may slow inference.'**
+  String get serverConfigLazyModeDescription;
 
   /// No description provided for @serverConfigCustomEnvironment.
   ///
@@ -1595,6 +1607,12 @@ abstract class AppLocalizations {
   /// **'Only .gguf files are supported.'**
   String get modelErrorUnsupportedGgufFile;
 
+  /// No description provided for @modelOperationInvalidGgufShards.
+  ///
+  /// In en, this message translates to:
+  /// **'Use all GGUF shards of one model and quantization. Select them together when copying, or keep them in the same folder for an external model.'**
+  String get modelOperationInvalidGgufShards;
+
   /// No description provided for @modelErrorSelectedModelFileMissing.
   ///
   /// In en, this message translates to:
@@ -1958,7 +1976,7 @@ abstract class AppLocalizations {
   /// No description provided for @modelAddGgufDesc.
   ///
   /// In en, this message translates to:
-  /// **'A single GGUF model file for llama.cpp'**
+  /// **'Select one GGUF model file or all its shards together'**
   String get modelAddGgufDesc;
 
   /// No description provided for @modelAddMnnDir.

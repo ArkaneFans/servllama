@@ -88,6 +88,7 @@ void main() {
             await r.response.close();
           }
         });
+        final losses = <Object>[];
         final logger = AppLogger();
         addTearDown(logger.dispose);
         final client = McpClient(
@@ -102,6 +103,7 @@ void main() {
             'X-API-Key': 'custom-header-fixture',
           },
           logger: logger,
+          onConnectionLost: losses.add,
           runId: 'test-run',
         );
         try {
@@ -141,6 +143,8 @@ void main() {
           await client.close();
           await server.close(force: true);
         }
+        expect(client.isConnected, isFalse);
+        expect(losses, isEmpty, reason: 'Local close is not a transport loss.');
       },
     );
   }

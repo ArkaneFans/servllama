@@ -6,6 +6,9 @@ enum ServerListenMode { localhost, allInterfaces }
 
 enum FlashAttentionMode { auto, enabled, disabled }
 
+/// llama.cpp lazy reads apply only to supported tensors, such as Qwen4 PLE.
+enum LlamaLazyMode { auto, on, off }
+
 enum EmbeddingPooling { auto, last, mean, cls }
 
 enum KvCacheType { f32, f16, bf16, q8_0, q4_0, q4_1, iq4Nl, q5_0, q5_1 }
@@ -28,6 +31,7 @@ class ServerLaunchSettings {
     this.cacheTypeK = KvCacheType.f16,
     this.cacheTypeV = KvCacheType.f16,
     this.useMmap = true,
+    this.lazyMode = LlamaLazyMode.auto,
     this.customArgs = '',
     this.customEnvironment = '',
     this.logEnabled = true,
@@ -109,6 +113,7 @@ class ServerLaunchSettings {
   final KvCacheType cacheTypeK;
   final KvCacheType cacheTypeV;
   final bool useMmap;
+  final LlamaLazyMode lazyMode;
   final String customArgs;
   final String customEnvironment;
   final bool logEnabled;
@@ -138,6 +143,7 @@ class ServerLaunchSettings {
     KvCacheType? cacheTypeK,
     KvCacheType? cacheTypeV,
     bool? useMmap,
+    LlamaLazyMode? lazyMode,
     String? customArgs,
     String? customEnvironment,
     bool? logEnabled,
@@ -164,6 +170,7 @@ class ServerLaunchSettings {
       cacheTypeK: cacheTypeK ?? this.cacheTypeK,
       cacheTypeV: cacheTypeV ?? this.cacheTypeV,
       useMmap: useMmap ?? this.useMmap,
+      lazyMode: lazyMode ?? this.lazyMode,
       customArgs: customArgs ?? this.customArgs,
       customEnvironment: customEnvironment ?? this.customEnvironment,
       logEnabled: logEnabled ?? this.logEnabled,

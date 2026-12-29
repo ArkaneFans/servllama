@@ -557,7 +557,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get serverConfigUseMmap => '使用 mmap 内存映射';
 
   @override
-  String get serverConfigUseMmapSubtitle => '提高模型的加载性能';
+  String get serverConfigUseMmapSubtitle => '映射模型文件，开启后可配置按需读取。';
+
+  @override
+  String get serverConfigLazyMode => '从存储按需读取';
+
+  @override
+  String get serverConfigLazyModeDescription =>
+      '按需读取 Qwen4 的 n-gram 嵌入表等受支持的张量。自动模式仅适用于超过 4 GiB 的张量。可节省内存，但可能降低推理速度。';
 
   @override
   String get serverConfigCustomEnvironment => '自定义环境变量';
@@ -814,6 +821,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get modelErrorUnsupportedGgufFile => '仅支持导入 .gguf 文件。';
 
   @override
+  String get modelOperationInvalidGgufShards =>
+      '请确保同一模型、同一量化版本的 GGUF 分片齐全。复制导入时请一次选齐，引用外部模型时请放在同一目录。';
+
+  @override
   String get modelErrorSelectedModelFileMissing => '所选模型文件不存在。';
 
   @override
@@ -1011,7 +1022,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get modelAddGguf => '导入 GGUF 文件';
 
   @override
-  String get modelAddGgufDesc => 'llama.cpp 使用的单个 gguf 模型文件';
+  String get modelAddGgufDesc => '选择单个 GGUF 模型文件或一次选齐全部分片';
 
   @override
   String get modelAddMnnDir => '导入 MNN 模型目录';

@@ -171,6 +171,7 @@ void main() {
       expect(find.text('推理后端'), findsNothing);
       expect(find.text('推理参数'), findsNothing);
       expect(find.text('上下文长度'), findsNothing);
+      expect(find.byType(SegmentedButton<LlamaLazyMode>), findsNothing);
       expect(configProvider.embeddingMode, isTrue);
       expect(
         find.byKey(const Key('server_config_embedding_mode')),
@@ -189,6 +190,54 @@ void main() {
         find.byKey(const Key('server_config_preview_command')),
         findsNothing,
       );
+    });
+
+    testWidgets('lazy read controls follow mmap and preserve the selection', (
+      tester,
+    ) async {
+      final config = ServerConfigProvider(
+        kvStorage: KvStorage(),
+        llamaCppDeviceProbeService: LlamaCppDeviceProbeService(
+          resultOverride: () => LlamaCppDeviceProbeResult.cpuOnly,
+        ),
+      );
+      final runtime = EngineRuntimeProvider(
+        kvStorage: KvStorage(),
+        llamaCppAdapter: StubEngineAdapter(engine: InferenceEngine.llamaCpp),
+        mnnAdapter: StubEngineAdapter(),
+      );
+      addTearDown(config.dispose);
+      addTearDown(runtime.dispose);
+      await tester.runAsync(runtime.ensureRestored);
+      await tester.pumpWidget(
+        _TestApp(
+          serverProvider: runtime,
+          child: ServerConfigPage(provider: config),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final control = find.byType(SegmentedButton<LlamaLazyMode>);
+      await tester.scrollUntilVisible(
+        control,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('从存储按需读取'), findsOneWidget);
+      expect(config.lazyMode, LlamaLazyMode.auto);
+      await tester.tap(find.descendant(of: control, matching: find.text('开启')));
+      await tester.pumpAndSettle();
+      expect(config.lazyMode, LlamaLazyMode.on);
+      final mmap = find.text('使用 mmap 内存映射');
+      await tester.ensureVisible(mmap);
+      await tester.pumpAndSettle();
+      await tester.tap(mmap);
+      await tester.pumpAndSettle();
+      expect(control, findsNothing);
+      await tester.tap(mmap);
+      await tester.pumpAndSettle();
+      expect(control, findsOneWidget);
+      expect(config.lazyMode, LlamaLazyMode.on);
     });
 
     testWidgets('saves port changes immediately to server configuration', (
@@ -653,6 +702,7 @@ void main() {
       (tester) async {
         SharedPreferences.setMockInitialValues({
           ServerPrefsKeys.apiKey: 'preview-api-key',
+          ServerPrefsKeys.lazyMode: 'on',
           ServerPrefsKeys.customEnvironment: 'GGML_HEXAGON_POWER_MODE=balanced',
           ServerPrefsKeys.embeddingMode: true,
           ServerPrefsKeys.embeddingPooling: 'last',
@@ -767,6 +817,8 @@ void main() {
         expect(command, contains("--mmproj '/models/my projector.gguf'"));
         expect(command, contains('--embeddings --pooling last'));
         expect(command, contains('--cache-type-k q8_0 --cache-type-v f16'));
+        expect(command, contains('--load-mode mmap --lazy-mode on'));
+        expect(command, contains('--override-tensor per_layer_token_embd=CPU'));
         expect(command, contains('--api-key preview-api-key'));
         expect(command, contains('--device HTP1 -ngl'));
         expect(
@@ -811,6 +863,7 @@ void main() {
         ServerPrefsKeys.cacheTypeK: 'q8_0',
         ServerPrefsKeys.cacheTypeV: 'q4_0',
         ServerPrefsKeys.customArgs: '--threads-batch 6',
+        ServerPrefsKeys.lazyMode: 'on',
       });
 
       final kvStorage = KvStorage();
@@ -878,6 +931,7 @@ void main() {
       expect(configProvider.embeddingMode, isTrue);
       expect(configProvider.cacheTypeK, KvCacheType.q8_0);
       expect(configProvider.customArgs, '--threads-batch 6');
+      expect(configProvider.lazyMode, LlamaLazyMode.on);
 
       await tester.ensureVisible(restoreDefaultTile);
       await tester.tap(restoreDefaultTile);
@@ -893,6 +947,7 @@ void main() {
       expect(configProvider.cacheTypeK, KvCacheType.f16);
       expect(configProvider.cacheTypeV, KvCacheType.f16);
       expect(configProvider.customArgs, isEmpty);
+      expect(configProvider.lazyMode, LlamaLazyMode.auto);
       expect(configProvider.cpuThreads, ServerLaunchSettings.defaultCpuThreads);
       expect(
         configProvider.parallelSlots,

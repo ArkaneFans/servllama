@@ -336,8 +336,7 @@ class ModelDiscoveryProvider extends ChangeNotifier {
   }
 
   /// Loads a repository's file listing and, in the same pass, works out which
-  /// quantization tiers this device can actually run — so the picker can
-  /// disable the ones that would OOM instead of failing at load time.
+  /// quantization tiers may exceed available memory. These are advisory.
   Future<void> openRepo(
     String repoId, {
     ModelHubSource? source,
@@ -354,7 +353,12 @@ class ModelDiscoveryProvider extends ChangeNotifier {
         source ?? _activeSource,
       )).fetchRepo(repoId, expectedFormat: HubModelFormat.fromEngine(engine));
       _repoDetail = detail;
-      _feasibility = await _capabilityService.assessAll(detail.files);
+      _feasibility = engine == InferenceEngine.llamaCpp
+          ? {
+              for (final quant in detail.ggufQuantizations)
+                quant.path: await _capabilityService.assess(quant.sizeBytes),
+            }
+          : await _capabilityService.assessAll(detail.files);
     } on ModelHubException catch (error) {
       _lastError = error.kind;
     } catch (error) {

@@ -1,3 +1,4 @@
+import 'package:servllama/core/errors/model_operation_exception.dart';
 import 'package:servllama/core/models/inference_engine.dart';
 import 'package:servllama/core/utils/gguf_file_name.dart';
 
@@ -145,15 +146,35 @@ class HubRepoFile {
 
   bool get isMmproj => isMmprojFileName(fileName);
 
+  // Repositories such as Unsloth Qwen4 bundle draft heads in MTP folders.
+  bool get _inDraftFolder => path.toLowerCase().split('/').contains('mtp');
+
   /// Quantization tag parsed out of a GGUF filename (`Q4_K_M`, `IQ2_M`, …).
   /// Null for files that do not follow the convention.
   String? get quantLabel {
+    final shard = GgufShard.parse(fileName);
     final match = RegExp(
       r'[.-]((?:I?Q\d+(?:_[A-Z0-9]+)*)|F16|F32|BF16)\.gguf$',
       caseSensitive: false,
-    ).firstMatch(fileName);
+    ).firstMatch(shard == null ? fileName : '${shard.stem}.gguf');
     return match?.group(1)?.toUpperCase();
   }
+}
+
+/// One selectable model. Preserve the original file sizes, paths and hashes
+/// for each transfer, with the first shard as the llama.cpp entry point.
+class HubGgufQuantization {
+  HubGgufQuantization._(this.modelName, List<HubRepoFile> files)
+    : files = List.unmodifiable(files);
+
+  final String modelName;
+  final List<HubRepoFile> files;
+  String get path => files.first.path;
+  String get label => files.length == 1 ? files.first.fileName : modelName;
+  late final int sizeBytes = files.fold(
+    0,
+    (total, file) => total + file.sizeBytes,
+  );
 }
 
 /// A repository plus its file listing.
@@ -169,11 +190,40 @@ class HubRepoDetail {
   final String revision;
 
   List<HubRepoFile> get ggufFiles => files
-      .where((file) => file.isGguf && !file.isMmproj)
+      .where((file) => file.isGguf && !file.isMmproj && !file._inDraftFolder)
       .toList(growable: false);
 
-  List<HubRepoFile> get mmprojFiles =>
-      files.where((file) => file.isMmproj).toList(growable: false);
+  List<HubGgufQuantization> get ggufQuantizations {
+    final models = <HubGgufQuantization>[];
+    final groups = <(String, String, int), List<HubRepoFile>>{};
+    for (final file in ggufFiles) {
+      final shard = GgufShard.parse(file.fileName);
+      if (shard == null) {
+        final name = file.fileName;
+        models.add(
+          HubGgufQuantization._(name.substring(0, name.length - 5), [file]),
+        );
+        continue;
+      }
+      final directory = file.path.substring(0, file.path.lastIndexOf('/') + 1);
+      final key = (directory, shard.stem, shard.count);
+      (groups[key] ??= []).add(file);
+    }
+    for (final entry in groups.entries) {
+      try {
+        final parts = GgufShard.ordered(entry.value, (file) => file.fileName);
+        models.add(HubGgufQuantization._(entry.key.$2, parts));
+      } on ModelOperationException {
+        // One incomplete quantization should not hide other usable variants.
+        continue;
+      }
+    }
+    return models;
+  }
+
+  List<HubRepoFile> get mmprojFiles => files
+      .where((file) => file.isMmproj && !file._inDraftFolder)
+      .toList(growable: false);
 
   bool get hasMmproj => mmprojFiles.isNotEmpty;
 

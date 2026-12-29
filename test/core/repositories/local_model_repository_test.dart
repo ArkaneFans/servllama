@@ -71,6 +71,125 @@ void main() {
       );
     });
 
+    const stem = 'Qwen4-35B-A3B-UD-Q4_K_XL';
+    const first = '$stem-00001-of-00002.gguf';
+    const second = '$stem-00002-of-00002.gguf';
+
+    test('imports a split GGUF as one model, even after rename', () async {
+      final a = await _createSourceFile(
+        sourceDirectory,
+        first,
+        content: 'main',
+      );
+      final b = await _createSourceFile(
+        sourceDirectory,
+        second,
+        content: 'engram',
+      );
+      final imported = await repository.importModel(
+        PickedGgufFile(
+          path: b.path,
+          fileName: second,
+          additionalShards: [PickedGgufFile(path: a.path, fileName: first)],
+        ),
+      );
+      expect(imported.modelName, stem);
+      expect(imported.sizeBytes, 10);
+      expect(imported.storedFilePath, endsWith(first));
+      final renamed = await repository.renameModel(imported.id, 'local');
+      expect((await repository.listModels()).single.id, imported.id);
+      expect(await File(renamed.storedFilePath).readAsString(), 'main');
+      final engram = File('${renamed.storedDirectoryPath}/$second');
+      expect(await engram.readAsString(), 'engram');
+      await repository.deleteModel(renamed.id);
+      expect(await engram.exists(), isFalse);
+      expect(await a.readAsString(), 'main');
+      expect(await b.readAsString(), 'engram');
+    });
+
+    test('does not move downloads before validating all shards', () async {
+      final a = await _createSourceFile(sourceDirectory, first);
+      final b = await _createSourceFile(sourceDirectory, second, content: '');
+      for (final other in [
+        <File>[],
+        [b],
+      ]) {
+        await expectLater(
+          repository.adoptDownloadedModel(
+            modelName: stem,
+            modelFile: a,
+            additionalShards: other,
+          ),
+          throwsA(
+            isA<ModelOperationException>().having(
+              (error) => error.code,
+              'code',
+              ModelOperationErrorCode.invalidGgufShards,
+            ),
+          ),
+        );
+        expect(await a.exists(), isTrue);
+        expect(await repository.listModels(), isEmpty);
+      }
+    });
+
+    test('returns staged shards on failed database registration', () async {
+      final a = await _createSourceFile(sourceDirectory, first);
+      final b = await _createSourceFile(sourceDirectory, second);
+      await db.execute(
+        "CREATE TRIGGER fail_insert BEFORE INSERT ON model_assets "
+        "BEGIN SELECT RAISE(ABORT, 'test failure'); END",
+      );
+      await expectLater(
+        repository.adoptDownloadedModel(
+          modelName: stem,
+          modelFile: a,
+          additionalShards: [b],
+        ),
+        throwsA(
+          predicate<Object>((e) => e.toString().contains('test failure')),
+        ),
+      );
+      expect(await a.exists(), isTrue);
+      expect(await b.exists(), isTrue);
+      expect(await repository.isModelDirectoryOccupied(stem), isFalse);
+    });
+
+    test(
+      'downloaded shards keep one SQL identity and a separate projector',
+      () async {
+        final a = await _createSourceFile(sourceDirectory, first, content: 'A');
+        final b = await _createSourceFile(
+          sourceDirectory,
+          second,
+          content: 'BB',
+        );
+        final mmproj = await _createSourceFile(
+          sourceDirectory,
+          'mmproj-F16.gguf',
+        );
+        final model = await repository.adoptDownloadedModel(
+          modelName: stem,
+          modelFile: a,
+          additionalShards: [b],
+          mmprojFile: mmproj,
+        );
+        expect(model.sizeBytes, 3);
+        expect(await a.exists(), isFalse);
+        expect(await b.exists(), isFalse);
+        expect(model.storedFilePath, endsWith(first));
+        final engram = File('${model.storedDirectoryPath}/$second');
+        expect(await engram.readAsString(), 'BB');
+        await File(model.storedFilePath).delete();
+        expect((await repository.listModels()).single.id, model.id);
+        expect(await engram.exists(), isTrue);
+        expect(await File(model.mmprojFilePath!).exists(), isTrue);
+        await repository.deleteModel(model.id);
+        expect(await engram.exists(), isFalse);
+        expect(await repository.listModels(), isEmpty);
+      },
+    );
+
     test('delete removes model directory and metadata', () async {
       final sourceFile = await _createSourceFile(
         sourceDirectory,
