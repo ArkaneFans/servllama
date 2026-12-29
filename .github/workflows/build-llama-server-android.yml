@@ -28,10 +28,10 @@ jobs:
     timeout-minutes: 180
     steps:
       - name: Check out ServLlama
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Check out the requested llama.cpp revision
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ggml-org/llama.cpp
           ref: ${{ inputs.llama_cpp_tag }}
@@ -60,7 +60,7 @@ jobs:
         run: python3 tool/prepare_llama_jni.py native-cache/llama.cpp
 
       - name: Set up the pinned Web UI runtime
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22.21.0
           cache: npm
@@ -147,7 +147,7 @@ jobs:
           } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Upload the JNI bundle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.source.outputs.bundle_name }}
           retention-days: 30

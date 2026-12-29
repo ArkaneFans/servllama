@@ -17,10 +17,10 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: servllama
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: ArkaneFans/mnn_engine
           ref: ${{ inputs.mnn_engine_ref }}
@@ -30,7 +30,7 @@ jobs:
           flutter-version: 3.35.2
           channel: stable
           cache: true
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Prepare the unpublished plugin dependency
@@ -59,7 +59,7 @@ jobs:
           flutter pub get
           flutter analyze --no-pub
           flutter test --no-pub
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: servllama-v2-coverage
