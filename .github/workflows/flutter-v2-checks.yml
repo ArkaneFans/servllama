@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       mnn_engine_ref:
-        description: Published mnn_engine ref with HTTP cancellation and native drain support (0.2.0 or later)
+        description: mnn_engine ref with external model support (0.2.2 or later)
         required: true
-        default: feature/0.2.0
+        default: '0.2.2'
         type: string
 
 permissions:
